@@ -1,0 +1,41 @@
+{
+  "chars": {
+    "cabbie": {
+      "outfit": "#d35400",
+      "trim": "#f4d03f",
+      "hat": "flat_cap",
+      "hat_color": "#4a3b2c",
+      "hair": "short",
+      "hair_color": "#2c221e",
+      "extras": ["vest", "tie", "buttons"],
+      "facial": "mustache",
+      "height": 1.0
+    },
+    "officer": {
+      "outfit": "#1f3a60",
+      "trim": "#f1c40f",
+      "hat": "police_cap",
+      "hat_color": "#162844",
+      "hair": "short",
+      "hair_color": "#4a3525",
+      "extras": ["belt", "badge", "buttons"],
+      "facial": "none",
+      "height": 1.03
+    },
+    "shopkeeper": {
+      "outfit": "#27ae60",
+      "trim": "#ecf0f1",
+      "hat": "bowler",
+      "hair": "side_part",
+      "extras": ["apron", "bowtie"],
+      "glasses": true,
+      "height": 0.98
+    }
+  },
+  "crowd": {
+    "count": 10,
+    "seed": 14,
+    "hats": ["none", "flat_cap", "beret", "bowler", "hard_hat"],
+    "outfits": ["#2980b9", "#8e44ad", "#c0392b", "#16a085", "#d35400", "#2c3e50"]
+  }
+}

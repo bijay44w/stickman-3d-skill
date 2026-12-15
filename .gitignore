@@ -1,0 +1,18 @@
+# Ignore machine-specific paths, caches, locks, and heavy render intermediates
+__pycache__/
+*.pyc
+.write-lock
+*.blend
+*.blend1
+
+# Local machine tool paths (regenerated automatically by `python kit/setup.py`)
+custom-skills/stickman-advanced/kit/env.json
+
+# Heavy per-story render frame folders & generated voice/cast intermediates
+**/frames/
+**/frames_*/
+**/frames_h/
+**/vo/
+**/voice.wav
+**/cast/*/
+!**/cast/lineup.jpg

@@ -1,0 +1,104 @@
+{
+ "fps": 30,
+ "frames": 628,
+ "edits": [
+  {
+   "edit": 172,
+   "frm": 0,
+   "to": 1,
+   "frames": 0,
+   "kind": "cut",
+   "t": 5.7
+  },
+  {
+   "edit": 214,
+   "frm": 1,
+   "to": 2,
+   "frames": 8,
+   "kind": "dissolve",
+   "t": 7.1
+  },
+  {
+   "edit": 342,
+   "frm": 2,
+   "to": 3,
+   "frames": 0,
+   "kind": "cut",
+   "t": 11.367
+  },
+  {
+   "edit": 478,
+   "frm": 3,
+   "to": 4,
+   "frames": 8,
+   "kind": "dissolve",
+   "t": 15.9
+  }
+ ],
+ "handles": [
+  210,
+  211,
+  212,
+  213,
+  214,
+  215,
+  216,
+  217,
+  474,
+  475,
+  476,
+  477,
+  478,
+  479,
+  480,
+  481
+ ],
+ "pass_": "main",
+ "shots": [
+  {
+   "i": 0,
+   "t0": 0.0,
+   "t1": 5.701,
+   "start": 1,
+   "look": "sunny",
+   "kind": "Cam",
+   "name": "hook"
+  },
+  {
+   "i": 1,
+   "t0": 5.701,
+   "t1": 7.111,
+   "start": 172,
+   "look": "sunny",
+   "kind": "Cam",
+   "name": "officer_yell"
+  },
+  {
+   "i": 2,
+   "t0": 7.111,
+   "t1": 11.383,
+   "start": 214,
+   "look": "sunny",
+   "kind": "Cam",
+   "name": "cabbie_panic"
+  },
+  {
+   "i": 3,
+   "t0": 11.383,
+   "t1": 15.897,
+   "start": 342,
+   "look": "golden_hour",
+   "kind": "Cam",
+   "name": "intersection_chase"
+  },
+  {
+   "i": 4,
+   "t0": 15.897,
+   "t1": 20.93,
+   "start": 478,
+   "look": "golden_hour",
+   "kind": "Cam",
+   "name": "crowd_payoff"
+  }
+ ]
+}

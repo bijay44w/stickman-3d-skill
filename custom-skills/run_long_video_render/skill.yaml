@@ -1,0 +1,33 @@
+name: run_long_video_render
+title: Run a Long Video Render
+description: Produce a video with a long render by picking a proven topic the user approves, confirming style from test frames, measuring the ETA, sending milestone scene pictures, and reporting failures before the promised time.
+category: Creation
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:0cfd6d7a
+  - message:15b68d74
+  - message:d872b7eb
+  - message:dacd9e35
+  - message:6ab2fcd6
+  - cron:stikman-kit-finish-check:e858a125-d883-46d2-95ee-0eebf95e2a0a
+  - cron:stikman-kit2-finish-check:ea26bcf2-6917-479f-bfd9-9b87594d87c5
+  - message:8d3147a7-2906-45a5-83a1-879ecbbbfaa4
+  - message:dd091afa-2c83-432e-a226-0f5880f89fca
+  - message:0d71c136-e396-46fb-9098-c0583fe19c92
+  - message:ae098d3f-fe0e-4c33-b6c8-f23575175b7a
+  - message:ad26cfd3-fdc4-42a8-ae7a-8e999644432a
+  - message:c320b477-6e3f-4aff-a1ee-ddc81bb9b5aa
+  - message:49b14819-761b-4713-86fa-f000cd6ed3b0
+  - message:35f7fd2a-eee5-4a10-a6f0-fd68541eee1d
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: Over 30 days, long video renders over thirty minutes show zero renders started on a topic the user did not name or approve, zero cases where the user has to ask how much is done, for scene pictures, or how many minutes are left before a milestone update, zero full renders restarted because background, character, or style was not confirmed from test frames first, and zero cases where the user discovers a dead or stalled render or a missed promised finish time before the assistant reports it, provided at least two such renders occur in the window. If fewer than two occur, the result is inconclusive rather than a success.
+    window_days: 30
+  needs_review: false
+  rationale: Long stickman video renders on 2026-12-11 to 2026-12-13 repeatedly failed the same way. A flat substitute style was delivered before checking creator posts, a render started before its background was confirmed and had to restart, and a render died quietly so the user discovered the missed finish time. Two renders started on topics the assistant picked after a general new-video request were cancelled within minutes, topic batches pitched from memory were rejected until proven high-view topics in the niche were checked, and the user repeatedly had to ask how much was done, for scene pictures, and how many minutes were left. Skill search found no skill covering proven-topic approval, test-frame confirmation, checkpoint resume, measured ETA, or milestone progress for long renders, so this skill holds that method in one place.
+  review_after: 2027-01-13T19:38:00.000000+00:00
+  reviewed_at: 2026-12-13T19:38:00.000000+00:00
+  run_id: sirun_cca10ddfabac4821b92f31d16b13b713
