@@ -24,6 +24,25 @@ This folder (`custom-skills/stickman-advanced/`) is a complete local Blender 5.2
 
 ---
 
+## 0. Visual Studio UI & AI Video Dubbing (No Coding / No Render Issues)
+
+You (or the user) can use the built-in **Visual 3D Studio** or **Standalone Dubber** anytime:
+
+1. **Launch Visual 3D Studio (`http://localhost:8765`)**:
+   ```powershell
+   PY kit/studio_ui.py
+   ```
+   - **Tab 1 — 3D Scene Studio**: Pick a Location Preset (`Downtown`, `Airport`, `Highway Bridge`, `Harbor`, `Bank Vault`, `Prison`, `Courtroom`, `Lab`), add 3D Stickmen & 3D Cars/Planes/Boats, preview live at 60 FPS in the browser, and either **Instant Record** (zero wait, zero GPU render issues) or click **Blender Render** (auto EEVEE/Cycles).
+   - **Tab 2 — AI Voiceover & Subtitles**: Upload any `.mp4` / `.webm` video (or pick a project video), paste a script (supports `[bm_george] Quoted line!` voice tags), pick a Kokoro narrator voice + SFX, and generate a finished `-14 LUFS` MP4 with word-synced animated captions.
+
+2. **CLI Dubber (for AI or batch dubbing onto ANY existing video)**:
+   ```powershell
+   PY kit/dub.py path/to/video.mp4 path/to/script.json --out dubbed.mp4
+   PY kit/dub.py path/to/video.mp4 "Narrator line.`n[bm_george] Character quote!" --voice am_liam+am_puck
+   ```
+
+---
+
 ## 1. Setup & Asset Cache (One-Time)
 
 From `custom-skills/stickman-advanced/`:

@@ -20,8 +20,12 @@ import numpy as np
 KIT = os.path.dirname(os.path.abspath(__file__))
 ENV = json.load(open(os.path.join(KIT, "env.json"), encoding="utf-8"))
 FF = ENV["ffmpeg"]
-argv = sys.argv[1:]
-story = argv[0]
+if __name__ == "__main__":
+    argv = sys.argv[1:]
+    story = argv[0]
+else:
+    argv = []
+    story = ""
 opt = lambda k, d=None: argv[argv.index(k) + 1] if k in argv else d
 FPS = 30
 W, H = 1080, 1920
@@ -239,4 +243,5 @@ def main():
     print(f"FINISH DONE: {out} ({dur:.2f} s, {len(caps)} caption chunks{', music: ' + os.path.basename(music) if music else ', voice only'})")
 
 
-main()
+if __name__ == "__main__":
+    main()

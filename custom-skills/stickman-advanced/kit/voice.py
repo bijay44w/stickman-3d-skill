@@ -19,13 +19,20 @@ SR = 48000
 KIT = os.path.dirname(os.path.abspath(__file__))
 ENV = json.load(open(os.path.join(KIT, "env.json"), encoding="utf-8"))
 FF = ENV["ffmpeg"]
-story = sys.argv[1]
-spec = json.load(open(os.path.join(story, "script.json"), encoding="utf-8"))
-VOICE = spec.get("voice", "am_liam+am_puck")
-SPEED = float(spec.get("speed", 1.22))
-PAUSE = float(spec.get("pause", 0.08))
+if __name__ == "__main__":
+    story = sys.argv[1]
+    spec = json.load(open(os.path.join(story, "script.json"), encoding="utf-8"))
+    VOICE = spec.get("voice", "am_liam+am_puck")
+    SPEED = float(spec.get("speed", 1.22))
+    PAUSE = float(spec.get("pause", 0.08))
+    os.makedirs(os.path.join(story, "vo"), exist_ok=True)
+else:
+    story = ""
+    spec = {}
+    VOICE = "am_liam+am_puck"
+    SPEED = 1.22
+    PAUSE = 0.08
 WPM = (200, 225)
-os.makedirs(os.path.join(story, "vo"), exist_ok=True)
 _k = _w = None
 
 
@@ -200,4 +207,5 @@ def main():
         print("WARNING: this is the fallback voice. check.py will flag it.")
 
 
-main()
+if __name__ == "__main__":
+    main()
