@@ -10,11 +10,15 @@ An upgraded AI agent skill (`custom-skills/stickman-advanced/` + `custom-skills/
 
 ---
 
-## Preview Stills (`examples/chase_3d/`)
+## Demo Video & Preview Stills (`examples/chase_3d/`)
+
+- **Rendered 1080x1920 3D Demo Video**: [`custom-skills/stickman-advanced/examples/chase_3d/final.mp4`](custom-skills/stickman-advanced/examples/chase_3d/final.mp4) (`20.9 s`, 3D stickmen, driving 3D taxi & police cruiser, Kokoro VO, word-synced captions, `-13.9 LUFS`)
 
 | 3D Taxi & Skyscraper Avenue | 3D Police Stickman Close-Up | Golden-Hour Police Chase |
 | :---: | :---: | :---: |
 | ![Shot 0](custom-skills/stickman-advanced/examples/chase_3d/stills/shot00.jpg) | ![Shot 1](custom-skills/stickman-advanced/examples/chase_3d/stills/shot01.jpg) | ![Shot 3](custom-skills/stickman-advanced/examples/chase_3d/stills/shot03.jpg) |
+
+![Full Contact Sheet](custom-skills/stickman-advanced/examples/chase_3d/check/sheet.jpg)
 
 ---
 

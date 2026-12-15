@@ -1,0 +1,187 @@
+[
+{
+"text": "In 1997,",
+"s": 0.0,
+"e": 1.26
+},
+{
+"text": "a London",
+"s": 1.26,
+"e": 1.5
+},
+{
+"text": "cabbie drove",
+"s": 1.5,
+"e": 2.18
+},
+{
+"text": "three miles",
+"s": 2.18,
+"e": 2.78
+},
+{
+"text": "backward",
+"s": 2.78,
+"e": 3.26
+},
+{
+"text": "through rush",
+"s": 3.26,
+"e": 3.66
+},
+{
+"text": "hour,",
+"s": 3.66,
+"e": 4.36
+},
+{
+"text": "and the police",
+"s": 4.36,
+"e": 4.74
+},
+{
+"text": "could not",
+"s": 4.74,
+"e": 5.08
+},
+{
+"text": "catch him.",
+"s": 5.08,
+"e": 5.701
+},
+{
+"text": "Pull over",
+"s": 5.701,
+"e": 6.141
+},
+{
+"text": "right now!",
+"s": 6.141,
+"e": 7.111
+},
+{
+"text": "You see,",
+"s": 7.111,
+"e": 7.471
+},
+{
+"text": "his gearbox",
+"s": 7.471,
+"e": 7.911
+},
+{
+"text": "had jammed",
+"s": 7.911,
+"e": 8.331
+},
+{
+"text": "solid in",
+"s": 8.331,
+"e": 9.011
+},
+{
+"text": "reverse right",
+"s": 9.011,
+"e": 9.711
+},
+{
+"text": "in the middle",
+"s": 9.711,
+"e": 10.131
+},
+{
+"text": "of a downtown",
+"s": 10.131,
+"e": 10.511
+},
+{
+"text": "intersection.",
+"s": 10.511,
+"e": 11.383
+},
+{
+"text": "Every time the",
+"s": 11.383,
+"e": 11.963
+},
+{
+"text": "patrol car",
+"s": 11.963,
+"e": 12.483
+},
+{
+"text": "lunged",
+"s": 12.483,
+"e": 12.923
+},
+{
+"text": "forward,",
+"s": 12.923,
+"e": 13.523
+},
+{
+"text": "the yellow",
+"s": 13.523,
+"e": 13.783
+},
+{
+"text": "taxi whipped",
+"s": 13.783,
+"e": 14.423
+},
+{
+"text": "around the",
+"s": 14.423,
+"e": 14.843
+},
+{
+"text": "corner tail",
+"s": 14.843,
+"e": 15.263
+},
+{
+"text": "first.",
+"s": 15.263,
+"e": 15.897
+},
+{
+"text": "Shoppers on",
+"s": 15.897,
+"e": 16.317
+},
+{
+"text": "the sidewalk",
+"s": 16.317,
+"e": 16.637
+},
+{
+"text": "stopped dead",
+"s": 16.637,
+"e": 17.397
+},
+{
+"text": "and pointed as",
+"s": 17.397,
+"e": 18.277
+},
+{
+"text": "two sirens",
+"s": 18.277,
+"e": 18.777
+},
+{
+"text": "blasted past",
+"s": 18.777,
+"e": 19.537
+},
+{
+"text": "the",
+"s": 19.537,
+"e": 19.737
+},
+{
+"text": "skyscrapers.",
+"s": 19.737,
+"e": 20.847
+}
+]
