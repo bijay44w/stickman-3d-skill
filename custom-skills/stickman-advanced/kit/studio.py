@@ -4163,7 +4163,7 @@ class Char:
         if shadow:              # v2: a soft contact shadow on the ground under the feet
             self.blob = _blob(f"char_{name}", k); self.blob.parent = self.root; self.blob.location = (0, 0.02, 0.045 / k)
         self.sun_body = None
-        if shadow and OPTS.get("v3") and OPTS.get("char_sun_shadow"):
+        if shadow and OPTS.get("v3") and OPTS.get("char_sun_shadow") and bpy.context.scene.render.engine == "CYCLES":
             # v3 pass 3: a flat card casts only a thin streak when the sun is side-on. A round stand-in the camera never
             # sees (egg body, ball head, two legs) casts the figure's sun shadow instead; the cards cast none.
             for o in self.parts: o.visible_shadow = False
@@ -6317,11 +6317,12 @@ def art_card(name, at, h=None, w=None, rot=0.0, billboard=False, flip=False, sha
         d = depth if depth is not None else max(0.12, w * 0.33)
         bl = _blob("art_" + name, 1.0); bl.parent = root; bl.location = (0, 0.02, 0.035 if OPTS.get("art2") else 0.012)
         bl.scale = (w / 0.68 * 1.15, max(d, w * 0.3) / 0.4 * 1.3, 1)
-        sp = MeshBuilder("art_" + name + "_sun")
-        sp.ball((0, 0, (h - sink) * 0.5), 0.5, "#000000", sub=2, squash=(w * 0.9, d, (h - sink) * 0.98))
-        so = sp.done(_attr_mat(rough=1.0, bump=0.0, noise=0.0)); so.name = "art_" + name + "_sun"
-        so.parent = root; so.visible_camera = False
-        for at_ in ("visible_diffuse", "visible_glossy", "visible_transmission", "visible_volume_scatter"): _try(so, at_, False)
+        if bpy.context.scene.render.engine == "CYCLES":
+            sp = MeshBuilder("art_" + name + "_sun")
+            sp.ball((0, 0, (h - sink) * 0.5), 0.5, "#000000", sub=2, squash=(w * 0.9, d, (h - sink) * 0.98))
+            so = sp.done(_attr_mat(rough=1.0, bump=0.0, noise=0.0)); so.name = "art_" + name + "_sun"
+            so.parent = root; so.visible_camera = False
+            for at_ in ("visible_diffuse", "visible_glossy", "visible_transmission", "visible_volume_scatter"): _try(so, at_, False)
     return root
 
 
@@ -8023,6 +8024,156 @@ def set_lab(center=(0, 0, 0), seed=81):
     box((1.4, 0.12, 0.85), C + V(0, 2.7, 0.85), M("#00a8ff", "glow", emit=2.8), bevel=0.02, name="lab_screen")
     light("AREA", C + V(0, 0, 3.8), energy=260, color=(0.92, 0.97, 1.0), reach=16, name="lab_light")
     return {"center": C, "desk": C + V(0, 2.5, 0)}
+
+
+def set_ocean(center=(0, 0, 0), seed=91):
+    """One-line 3D underwater ocean seabed with sandy floor, rocks, coral reef sprites & deep blue water haze."""
+    C = Vector(center)
+    terrain(C, size=(240, 240), color="#c2b280", kind="sand", hills=0.9, seed=seed)
+    water(C + V(0, 0, 14.0), size=(240, 240), color="#0a5f82")
+    fog(density=0.014, color=(0.08, 0.42, 0.64), at=C + V(0, 0, 8), size=(140, 140, 24))
+    r = rnd(seed)
+    for _ in range(18):
+        rx, ry = r.uniform(-22, 22), r.uniform(-16, 26)
+        if abs(rx) < 3.5 and abs(ry) < 3.5: continue
+        rock(C + V(rx, ry, 0), size=r.uniform(0.6, 1.9), seed=r.randint(1, 999), color="#5d6d7e")
+    if _art("sea_coral") is not None:
+        for cx, cy, sz in ((-5.5, 4.0, 1.8), (6.0, 5.5, 2.1), (-8.5, 11.0, 2.3), (8.5, 12.0, 1.9), (0.5, 14.0, 2.4)):
+            art_card("sea_coral", C + V(cx, cy, 0), h=sz, billboard=True, shadow=True, out=0.0)
+    light("SPOT", C + V(-6, 8, 22), energy=900, color=(0.55, 0.88, 1.0), reach=45, rot=(10, 0, 0), name="ocean_sunbeam")
+    return {"center": C, "seabed_z": C.z}
+
+
+def set_jungle(center=(0, 0, 0), seed=101):
+    """One-line 3D tropical jungle clearing with mossy ground, palm & canopy trees, bushes & boulders."""
+    C = Vector(center)
+    terrain(C, size=(240, 240), color="#2d6a32", kind="grass", hills=0.75, seed=seed)
+    clouds(C, n=10, radius=100, height=(28, 45), seed=seed)
+    r = rnd(seed)
+    for _ in range(28):
+        tx, ty = r.uniform(-34, 34), r.uniform(-24, 38)
+        if abs(tx) < 4.5 and abs(ty) < 4.5: continue
+        tree(C + V(tx, ty, 0), kind=("palm" if r.random() < 0.55 else "round"), h=r.uniform(4.2, 7.2), seed=r.randint(1, 999))
+    for _ in range(16):
+        bx, by = r.uniform(-18, 18), r.uniform(-12, 22)
+        if abs(bx) < 3.5 and abs(by) < 3.5: continue
+        bush(C + V(bx, by, 0), r=r.uniform(0.5, 1.1), seed=r.randint(1, 999))
+    for _ in range(8):
+        rock(C + V(r.uniform(-16, 16), r.uniform(-10, 20), 0), size=r.uniform(0.6, 1.5), seed=r.randint(1, 999))
+    return {"center": C, "clearing": C}
+
+
+def set_forest(center=(0, 0, 0), seed=111):
+    """One-line 3D pine forest & meadow with tall fir trees, bushes, boulders & clouds."""
+    C = Vector(center)
+    terrain(C, size=(240, 240), color="#3b6e38", kind="grass", hills=0.8, seed=seed)
+    mountains(C, n=12, dist=(130, 180), h=(18, 40), color="#5c728a", seed=seed)
+    clouds(C, n=10, radius=100, height=(28, 45), seed=seed)
+    r = rnd(seed)
+    for _ in range(30):
+        tx, ty = r.uniform(-34, 34), r.uniform(-24, 38)
+        if abs(tx) < 4.5 and abs(ty) < 4.5: continue
+        tree(C + V(tx, ty, 0), kind="pine", h=r.uniform(4.5, 8.0), seed=r.randint(1, 999))
+    for _ in range(12):
+        bush(C + V(r.uniform(-18, 18), r.uniform(-12, 22), 0), r=r.uniform(0.45, 0.9), seed=r.randint(1, 999))
+    return {"center": C, "clearing": C}
+
+
+def set_space(center=(0, 0, 0), seed=121):
+    """One-line 3D lunar/alien planet surface with cratered terrain, dark sky, glowing crystals & boulders."""
+    C = Vector(center)
+    terrain(C, size=(240, 240), color="#596275", kind="stone", hills=1.1, seed=seed)
+    r = rnd(seed)
+    for _ in range(16):
+        rx, ry = r.uniform(-26, 26), r.uniform(-18, 30)
+        if abs(rx) < 3.5 and abs(ry) < 3.5: continue
+        rock(C + V(rx, ry, 0), size=r.uniform(0.7, 2.2), seed=r.randint(1, 999), color="#485460")
+    for cx, cy, col in ((-6.5, 7.0, "#00d2d3"), (7.5, 9.5, "#9b59b6"), (-3.0, 14.0, "#00d2d3")):
+        cone(0.45, 2.2, C + V(cx, cy, 0), M(col, "glow", emit=3.2), seg=6, name="space_crystal")
+    return {"center": C, "pad": C}
+
+
+class Sprite2D:
+    """Animated 2D game sprite (animal, sea creature, or 2D prop from kit/art_v3b/) living inside a 3D world."""
+    def __init__(self, name, at, size=1.4, face=1, shadow=True, billboard=True):
+        self.name = name
+        self.at = Vector(at)
+        self.size = float(size)
+        self.face = 1 if face >= 0 else -1
+        self.ob = art_card(name, (self.at.x, self.at.y, self.at.z), h=self.size, billboard=billboard,
+                           flip=(self.face < 0), shadow=shadow, out=0.0)
+        if self.ob is None:
+            raise FileNotFoundError(f"Sprite2D missing kit/art_v3b/{name}.png")
+        self._base_sx = abs(self.ob.scale.x)
+        self._last = Vector(self.at)
+
+    def turn(self, t, face):
+        f = fr(t)
+        self.face = 1 if face >= 0 else -1
+        sx = self._base_sx * self.face
+        self.ob.scale.x = sx
+        self.ob.keyframe_insert("scale", index=0, frame=f)
+        _constant(self.ob)
+        return self
+
+    def pop_in(self, t, dur=0.3):
+        pop_in(self.ob, t, dur=dur, final=(self._base_sx * self.face, self.ob.scale.y, self.ob.scale.z))
+        return self
+
+    def move(self, t0, t1, to, kind="inout"):
+        to = Vector(to)
+        if abs(to.x - self._last.x) > 0.05:
+            self.turn(t0, 1 if to.x >= self._last.x else -1)
+        key_move(self.ob, t0, t1, to=to, kind=kind, frm=self._last)
+        self._last = to
+        return self
+
+    def walk(self, t0, t1, to, bob=0.07, hz=2.6):
+        to = Vector(to)
+        frm = Vector(self._last)
+        if abs(to.x - frm.x) > 0.05:
+            self.turn(t0, 1 if to.x >= frm.x else -1)
+        f0, f1 = fr(t0), fr(t1)
+        for f in range(f0, f1 + 1):
+            u = (f - f0) / max(1, f1 - f0)
+            p = lerp(frm, to, ease(u, "inout"))
+            env = math.sin(math.pi * u)
+            p.z += abs(math.sin(2 * math.pi * hz * (f - f0) / FPS)) * bob * env
+            self.ob.location = p
+            self.ob.keyframe_insert("location", frame=f)
+        self._last = to
+        return self
+
+    def swim(self, t0, t1, to, bob=0.16, hz=1.1, tilt=6.0):
+        to = Vector(to)
+        frm = Vector(self._last)
+        if abs(to.x - frm.x) > 0.05:
+            self.turn(t0, 1 if to.x >= frm.x else -1)
+        f0, f1 = fr(t0), fr(t1)
+        for f in range(f0, f1 + 1):
+            u = (f - f0) / max(1, f1 - f0)
+            t_cur = (f - f0) / FPS
+            p = lerp(frm, to, ease(u, "inout"))
+            wave = math.sin(2 * math.pi * hz * t_cur)
+            p.z += wave * bob
+            self.ob.location = p
+            self.ob.keyframe_insert("location", frame=f)
+            self.ob.rotation_euler.y = math.radians(math.cos(2 * math.pi * hz * t_cur) * tilt * self.face)
+            self.ob.keyframe_insert("rotation_euler", index=1, frame=f)
+        self._last = to
+        return self
+
+    def fly(self, t0, t1, to, bob=0.22, hz=2.0):
+        return self.swim(t0, t1, to, bob=bob, hz=hz, tilt=8.0)
+
+    def bounce(self, t0, t1, amp=0.10, hz=2.0):
+        prop_bounce(self.ob, t0, t1, amp=amp, hz=hz, axis=2)
+        return self
+
+
+def sprite_2d(name, at, size=1.4, face=1, shadow=True, billboard=True):
+    """Spawn any 2D animal, sea creature, or game prop from kit/art_v3b/ inside a 3D world."""
+    return Sprite2D(name, at, size=size, face=face, shadow=shadow, billboard=billboard)
 
 
 # ------------------------------------------------------------------ Auto SFX & Scene Safety Linter

@@ -1,36 +1,45 @@
 {
  "fps": 30,
- "frames": 269,
+ "frames": 120,
  "edits": [
   {
-   "edit": 136,
+   "edit": 61,
    "frm": 0,
    "to": 1,
-   "frames": 0,
-   "kind": "cut",
-   "t": 4.5
+   "frames": 8,
+   "kind": "dissolve",
+   "t": 2.0
   }
  ],
- "handles": [],
+ "handles": [
+  57,
+  58,
+  59,
+  60,
+  61,
+  62,
+  63,
+  64
+ ],
  "pass_": "main",
  "shots": [
   {
    "i": 0,
    "t0": 0.0,
-   "t1": 4.5,
+   "t1": 2.0,
    "start": 1,
-   "look": "sunny",
+   "look": "day",
    "kind": "Cam",
-   "name": "downtown_2d"
+   "name": null
   },
   {
    "i": 1,
-   "t0": 4.5,
-   "t1": 8.953,
-   "start": 136,
-   "look": "golden_hour",
+   "t0": 2.0,
+   "t1": 4.0,
+   "start": 61,
+   "look": "sunny",
    "kind": "Cam",
-   "name": "airport_2d_pilot"
+   "name": null
   }
  ]
 }

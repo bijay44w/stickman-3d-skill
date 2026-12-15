@@ -127,7 +127,9 @@ PY kit/chars_art2.py story   # optional: maps cast_art2.json to 2D Nano Banana c
 PY kit/voice.py story
 ```
 
-**Nano Banana 2D Costume Pack (`kit/art_v3b/`)**: `body_driver`, `body_pilot`, `body_swat`, `body_scientist`, `body_burglar`, `body_firefighter`, `body_suit`, `body_worker`, `body_astronaut`, `body_judge`, `body_doctor`, `body_ninja` (plus original `body_*` pack).
+**Nano Banana 2D Costume Pack (`kit/art_v3b/`)**:
+- **Jobs & City**: `body_driver`, `body_pilot`, `body_swat`, `body_scientist`, `body_burglar`, `body_firefighter`, `body_suit`, `body_worker`, `body_astronaut`, `body_judge`, `body_doctor`, `body_ninja`
+- **Fantasy, Action & Everyday**: `body_pirate`, `body_knight`, `body_wizard`, `body_king`, `body_robot`, `body_superhero`, `body_chef`, `body_explorer`, `body_athlete`, `body_cowboy`, `body_diver`, `body_zombie`
 
 Check `story/cast/lineup.jpg` and verify `voice.py` prints `engine kokoro` with duration in range.
 
@@ -153,7 +155,10 @@ def W(line_i, word, n=1):
 
 By default (`stickman_3d=False`), `char("driver", at, face=1, expr="neutral")` returns a **2D animated `Char`** with Nano Banana 2D costume bodies (`chars_art2.py`) and soft contact shadows inside the 3D world:
 - **Movement**: `p.walk(t0, t1, to)`, `p.run(t0, t1, to)`, `p.march(t0, t1)`, `p.move(t0, t1, to)`, `p.sit(t0, t1)`, `p.ride(vehicle, t0, t1)`, `p.bounce(t0, t1, amp, hz)`.
-- **Acting & 2D Game Props**: `p.expr(t, "shocked")`, `p.say(t0, t1)`, `p.gesture(t0, t1, "point")`, `p.tilt(t0, t1, deg)`, `p.turn(t, face)`, `p.gag(t0, t1, "sweat")`, and `p.hold_2d("prop_briefcase" | "prop_money_bag" | "prop_megaphone" | "prop_wrench" | "prop_trophy" | "prop_radio", side="r", size=0.38)` (from `kit/art_v3b/`).
+- **Acting & 2D Game Props**: `p.expr(t, "shocked")`, `p.say(t0, t1)`, `p.gesture(t0, t1, "point")`, `p.tilt(t0, t1, deg)`, `p.turn(t, face)`, `p.gag(t0, t1, "sweat")`, and `p.hold_2d(<prop>, side="r", size=0.38)` with any 2D prop in `kit/art_v3b/`: `prop_briefcase`, `prop_money_bag`, `prop_megaphone`, `prop_wrench`, `prop_trophy`, `prop_radio`, `prop_sword`, `prop_shield`, `prop_crown`, `prop_pizza`, `prop_coffee`, `prop_gem`, `prop_phone`, `prop_camera`, `prop_laptop`, `prop_guitar`, `prop_flashlight`, `prop_map`.
+- **2D Animals & Sea Creatures (`sprite_2d()`)**: Spawn any 2D creature or prop in 3D space with `s = sprite_2d(name, at, size=1.4, face=1, shadow=True)` and animate with `.walk(t0, t1, to)`, `.swim(t0, t1, to)`, `.fly(t0, t1, to)`, `.move(t0, t1, to)`, `.bounce()`, `.turn(t, face)`, `.pop_in(t)`:
+  - **Land/Farm/Sky Animals**: `animal_lion`, `animal_elephant`, `animal_monkey`, `animal_bear`, `animal_wolf`, `animal_rabbit`, `animal_cow`, `animal_horse`, `animal_penguin`, `animal_frog`, `animal_eagle`, `animal_dragon` (plus `cat`, `dog`, `dog_b`, `goose`, `hen`, `pigeon_stand`).
+  - **Sea Creatures & Reef**: `sea_shark`, `sea_whale`, `sea_dolphin`, `sea_octopus`, `sea_turtle`, `sea_crab`, `sea_clownfish`, `sea_jellyfish`, `sea_starfish`, `sea_seahorse`, `sea_orca`, `sea_coral`.
 
 Pass `stickman_3d=True` to `use_3d_world(...)` if you specifically want `Stickman3D` meshes instead:
 - **Movement**: `p.walk(t0, t1, to, hz=1.3)`, `p.run(t0, t1, to, hz=2.4)`, `p.march(t0, t1)`, `p.move(t0, t1, to)`, `p.sit(t0, t1)`, `p.bounce(t0, t1, amp, hz)`.
@@ -203,6 +208,10 @@ Place each story location 1,000 m apart (`A = V(0,0,0)`, `B = V(1000,0,0)`, `C =
 - `set_prison(F)` — stone cellblock, iron bars, bunk bed, overhead bulb
 - `set_courtroom(G)` — oak-panelled courtroom, judge bench, spectator benches, chandelier
 - `set_lab(H)` — modern white lab, glowing monitor screens, worktables
+- `set_ocean(I)` — underwater sandy seabed, rocks, 2D coral reefs, deep blue water haze & sunbeam
+- `set_jungle(J)` — tropical jungle clearing, palm & canopy trees, bushes, boulders
+- `set_forest(K)` — temperate pine forest, fir trees, mountains, bushes & clouds
+- `set_space(L)` — cratered lunar/alien surface, boulders & glowing energy crystals
 
 **Extra Modular Kits** (13 Kenney packs, ~1,300+ models): `city-kit-roads`, `city-kit-commercial`, `city-kit-suburban`, `city-kit-industrial`, `car-kit`, `racing-kit`, `train-kit`, `castle-kit`, `pirate-kit`, `modular-buildings`, `nature-kit`, `furniture-kit`, `space-kit`, plus `load_glb("model.glb", at, height=1.8)` for external models.
 
