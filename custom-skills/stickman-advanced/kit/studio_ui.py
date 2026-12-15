@@ -1,13 +1,9 @@
-"""studio_ui.py: Local visual 3D Stickman Studio + AI Kokoro Voiceover & Subtitle Dubber (zero extra dependencies).
+"""studio_ui.py: Local visual 3D Stickman Studio + Multi-Shot Camera Angle Editor + AI Kokoro Dubber.
 
 Run:
     PY kit/studio_ui.py [--port 8765]
 
-Opens a browser-ready local studio at http://localhost:8765 with:
-  1. Visual 3D Scene Builder (live 60fps Three.js preview, 8 location presets, 3D Stickmen, 3D Cars/Planes/Boats,
-     instant WebM capture OR one-click Blender EEVEE/Cycles render).
-  2. AI Voiceover & Subtitles Dubber (upload or select any MP4/WebM, paste script, pick Kokoro voices & SFX,
-     burn word-synced captions + -14 LUFS voiceover via kit/dub.py)."""
+Opens http://localhost:8765 in your browser."""
 import http.server, json, os, socketserver, subprocess, sys, threading, time, urllib.parse, webbrowser
 from email.parser import BytesParser
 from email.policy import default as email_default
@@ -28,7 +24,7 @@ HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Stickman 3D Studio</title>
+<title>Stickman 3D Studio Pro</title>
 <style>
   :root { --bg:#0f1117; --card:#181b24; --border:#2a2f3d; --accent:#ff6b35; --accent2:#3b82f6; --text:#f1f5f9; --muted:#94a3b8; }
   * { box-sizing:border-box; font-family:Inter,system-ui,-apple-system,sans-serif; }
@@ -41,25 +37,29 @@ HTML = r"""<!DOCTYPE html>
   main { flex:1; display:flex; overflow:hidden; }
   .panel { display:none; width:100%; height:100%; }
   .panel.active { display:flex; }
-  .sidebar { width:360px; background:var(--card); border-right:1px solid var(--border); padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
-  .viewport { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px; position:relative; background:radial-gradient(circle at center,#1b2030,#0c0e14); }
-  .section { background:#12151d; border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; }
-  .section h3 { margin:0 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
-  label { font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:4px; }
-  input, select, textarea { background:#0b0d12; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 9px; font-size:13px; }
-  textarea { resize:vertical; min-height:95px; font-family:inherit; }
-  .row { display:flex; gap:8px; }
+  .sidebar { width:395px; background:var(--card); border-right:1px solid var(--border); padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; }
+  .viewport { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px; position:relative; background:radial-gradient(circle at center,#1b2030,#0c0e14); }
+  .section { background:#12151d; border:1px solid var(--border); border-radius:10px; padding:11px; display:flex; flex-direction:column; gap:7px; }
+  .section h3 { margin:0 0 2px; font-size:11px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); display:flex; justify-content:space-between; align-items:center; }
+  label { font-size:11px; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+  input, select, textarea { background:#0b0d12; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:12px; }
+  input[type=range] { padding:0; accent-color:var(--accent); }
+  textarea { resize:vertical; min-height:80px; font-family:inherit; }
+  .row { display:flex; gap:7px; align-items:end; }
   .row > * { flex:1; }
-  button.btn { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:9px 14px; font-weight:600; font-size:13px; cursor:pointer; }
+  button.btn { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:8px 12px; font-weight:600; font-size:12px; cursor:pointer; }
   button.btn.sec { background:#262b38; color:var(--text); }
   button.btn.blue { background:var(--accent2); }
   button.btn:disabled { opacity:.5; cursor:not-allowed; }
-  .list-item { display:flex; align-items:center; justify-content:space-between; background:#181b24; padding:6px 10px; border-radius:6px; font-size:12px; border:1px solid var(--border); }
+  .list-item { display:flex; align-items:center; justify-content:space-between; background:#181b24; padding:5px 9px; border-radius:6px; font-size:12px; border:1px solid var(--border); cursor:pointer; }
+  .list-item.sel { border-color:var(--accent); background:#231b1a; }
   .list-item button { background:#3b1d24; color:#fda4af; border:none; border-radius:4px; padding:2px 7px; cursor:pointer; font-size:11px; }
-  #canvasWrap { width:340px; height:604px; border-radius:16px; overflow:hidden; border:2px solid #2e3446; box-shadow:0 20px 60px rgba(0,0,0,.6); background:#000; position:relative; }
+  #canvasWrap { width:348px; height:618px; border-radius:16px; overflow:hidden; border:2px solid #2e3446; box-shadow:0 20px 60px rgba(0,0,0,.6); background:#000; position:relative; cursor:grab; }
+  #canvasWrap:active { cursor:grabbing; }
   canvas { width:100%; height:100%; display:block; }
-  .controls-bar { margin-top:12px; display:flex; gap:8px; align-items:center; }
-  .status-box { font-size:12px; color:#a5f3fc; background:#0b1622; border:1px solid #164e63; border-radius:8px; padding:8px 10px; white-space:pre-wrap; max-height:130px; overflow:auto; }
+  .hud-pill { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.6); color:#fff; font-size:11px; padding:4px 9px; border-radius:99px; pointer-events:none; border:1px solid rgba(255,255,255,.15); }
+  .controls-bar { margin-top:10px; display:flex; gap:8px; align-items:center; width:348px; }
+  .status-box { font-size:11px; color:#a5f3fc; background:#0b1622; border:1px solid #164e63; border-radius:8px; padding:8px 10px; white-space:pre-wrap; max-height:110px; overflow:auto; }
   .dub-wrap { max-width:980px; margin:24px auto; width:100%; display:grid; grid-template-columns:1fr 1fr; gap:20px; padding:0 20px; overflow-y:auto; }
   video { width:100%; max-height:540px; border-radius:12px; background:#000; border:1px solid var(--border); }
 </style>
@@ -67,9 +67,9 @@ HTML = r"""<!DOCTYPE html>
 </head>
 <body>
 <header>
-  <h1>🎬 Stickman 3D Studio <span style="font-size:12px;color:var(--muted);font-weight:400">Local 3D Builder + Kokoro Dubber</span></h1>
+  <h1>🎬 Stickman 3D Studio Pro <span style="font-size:12px;color:var(--muted);font-weight:400">Drag Viewport to Orbit Camera · Multi-Shot Angles · Kokoro Dubber</span></h1>
   <div class="tabs">
-    <button class="tab active" onclick="switchTab('studio', this)">1. 3D Scene Studio</button>
+    <button class="tab active" onclick="switchTab('studio', this)">1. 3D Scene & Camera Studio</button>
     <button class="tab" onclick="switchTab('dub', this)">2. AI Voiceover & Subtitles</button>
   </div>
 </header>
@@ -79,7 +79,7 @@ HTML = r"""<!DOCTYPE html>
   <div id="tab-studio" class="panel active">
     <div class="sidebar">
       <div class="section">
-        <h3>World & Lighting</h3>
+        <h3>1. World & Lighting</h3>
         <div class="row">
           <label>Location Preset
             <select id="locPreset" onchange="rebuildPreview()">
@@ -101,17 +101,58 @@ HTML = r"""<!DOCTYPE html>
               <option value="interior">Interior</option>
             </select>
           </label>
+          <label style="max-width:68px">Sec
+            <input id="sceneDur" type="number" value="12" min="4" max="65" onchange="rebuildShotTargets()">
+          </label>
         </div>
-        <label>Duration (sec) <input id="sceneDur" type="number" value="12" min="4" max="65"></label>
       </div>
 
       <div class="section">
-        <h3>3D Stickmen</h3>
+        <h3>2. Camera Shots & Angles <button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="addShot()">+ Shot</button></h3>
+        <div id="shotList"></div>
+        <div id="shotEditor" style="display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-top:6px;border-top:1px solid var(--border)">
+          <div class="row">
+            <label>Start (s)<input id="shT0" type="number" step="0.5" onchange="saveShotEdit()"></label>
+            <label>End (s)<input id="shT1" type="number" step="0.5" onchange="saveShotEdit()"></label>
+            <label>Aim Target<select id="shTarget" onchange="saveShotEdit()"></select></label>
+          </div>
+          <div class="row">
+            <label>Framing
+              <select id="shSize" onchange="applyPresetDist();saveShotEdit()">
+                <option value="cu">Close-Up</option><option value="mcu">Med Close</option>
+                <option value="medium">Medium</option><option value="full">Full Body</option>
+                <option value="wide">Wide</option><option value="set">Whole Set</option>
+              </select>
+            </label>
+            <label>Angle Height
+              <select id="shHeight" onchange="applyPresetPitch();saveShotEdit()">
+                <option value="low">Low Angle</option><option value="chest">Chest</option>
+                <option value="eye">Eye Level</option><option value="high">High Crane</option>
+                <option value="top">Top-Down</option>
+              </select>
+            </label>
+            <label>Camera Move
+              <select id="shMove" onchange="saveShotEdit()">
+                <option value="arc_r">Orbit Right</option><option value="arc_l">Orbit Left</option>
+                <option value="push">Push In</option><option value="pull">Pull Out</option>
+                <option value="crane">Crane Up</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label>Yaw <span id="lblYaw"></span><input id="shYaw" type="range" min="-180" max="180" oninput="saveShotEdit()"></label>
+            <label>Pitch <span id="lblPitch"></span><input id="shPitch" type="range" min="-25" max="75" oninput="saveShotEdit()"></label>
+            <label>Dist <span id="lblDist"></span><input id="shDist" type="range" min="1.2" max="28" step="0.4" oninput="saveShotEdit()"></label>
+          </div>
+          <button class="btn sec" onclick="useCurrentOrbit()" style="font-size:11px">📷 Snap Shot to Current Mouse View</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>3. 3D Stickmen</h3>
         <div class="row">
           <input id="chName" placeholder="name (e.g. hero)" value="hero">
-          <input id="chCol" type="color" value="#e67e22" style="padding:2px;height:34px;max-width:52px">
-        </div>
-        <div class="row">
+          <input id="chCol" type="color" value="#e67e22" style="padding:2px;height:30px;max-width:44px">
           <select id="chHat">
             <option value="flat_cap">Flat Cap</option><option value="police_cap">Police Cap</option>
             <option value="top_hat">Top Hat</option><option value="bowler">Bowler</option>
@@ -126,13 +167,13 @@ HTML = r"""<!DOCTYPE html>
         <div class="row">
           <label>Start X,Y <input id="chStart" value="-4,-6"></label>
           <label>Walk To X,Y <input id="chEnd" value="4,-6"></label>
+          <button class="btn sec" onclick="addChar()" style="flex:0.8">+ Add</button>
         </div>
-        <button class="btn sec" onclick="addChar()">+ Add 3D Stickman</button>
         <div id="charList"></div>
       </div>
 
       <div class="section">
-        <h3>3D Cars / Planes / Boats</h3>
+        <h3>4. 3D Cars / Planes / Boats</h3>
         <div class="row">
           <select id="vehKind">
             <option value="supercar">Supercar (Glass)</option><option value="taxi_pro">Taxi Pro (Glass)</option>
@@ -141,34 +182,37 @@ HTML = r"""<!DOCTYPE html>
             <option value="helicopter">Helicopter</option><option value="airliner">Airliner Jet</option>
             <option value="speedboat">Speedboat</option>
           </select>
-          <input id="vehCol" type="color" value="#e84118" style="padding:2px;height:34px;max-width:52px">
+          <input id="vehCol" type="color" value="#e84118" style="padding:2px;height:30px;max-width:44px">
         </div>
         <div class="row">
           <label>Start X,Y <input id="vehStart" value="-16,2"></label>
           <label>Move To X,Y <input id="vehEnd" value="18,2"></label>
+          <button class="btn sec" onclick="addVeh()" style="flex:0.8">+ Add</button>
         </div>
-        <button class="btn sec" onclick="addVeh()">+ Add 3D Vehicle</button>
         <div id="vehList"></div>
       </div>
 
       <div class="section">
-        <h3>Script (for Kokoro VO + Captions)</h3>
+        <h3>5. Script & Export</h3>
         <textarea id="studioScript">In the middle of downtown, a red supercar roared past the crosswalk.
-Stop that car right now!</textarea>
+[bm_george] Stop that car right now!</textarea>
         <div class="row">
-          <button class="btn blue" onclick="recordWebM()">Instant Record (No Wait)</button>
-          <button class="btn" onclick="renderBlender()">Blender Render</button>
+          <button class="btn blue" onclick="recordWebM()">⚡ Instant Record (No Wait)</button>
+          <button class="btn" onclick="renderBlender()">🎥 Blender Render</button>
         </div>
-        <div id="studioStatus" class="status-box">Ready. Preview is live at 60 FPS!</div>
+        <div id="studioStatus" class="status-box">Drag the 3D viewport to inspect any angle! Play runs your multi-shot camera timeline.</div>
       </div>
     </div>
 
     <div class="viewport">
-      <div id="canvasWrap"></div>
+      <div id="canvasWrap">
+        <div class="hud-pill" id="hudShot">Shot 1 · Free/Timeline</div>
+      </div>
       <div class="controls-bar">
         <button class="btn sec" onclick="togglePlay()" id="playBtn">Pause</button>
         <button class="btn sec" onclick="timeSec=0">Restart</button>
-        <span id="timeLbl" style="font-size:13px;color:var(--muted)">0.0 s</span>
+        <input id="scrubBar" type="range" min="0" max="12" step="0.1" value="0" style="flex:1" oninput="playing=false;document.getElementById('playBtn').textContent='Play';timeSec=Number(this.value)">
+        <span id="timeLbl" style="font-size:12px;color:var(--muted);min-width:42px;text-align:right">0.0 s</span>
       </div>
     </div>
   </div>
@@ -230,10 +274,15 @@ const state = {
   ],
   vehs: [
     {kind:'supercar', color:'#e84118', sx:-16, sy:2, ex:18, ey:2}
+  ],
+  shots: [
+    {t0:0, t1:6, target:'veh_0', size:'wide', height:'low', yaw:-35, pitch:8, dist:7.5, move:'arc_r'},
+    {t0:6, t1:12, target:'char_0', size:'full', height:'eye', yaw:20, pitch:4, dist:3.2, move:'push'}
   ]
 };
+let selShot = 0;
 let playing = true, timeSec = 0, lastTs = performance.now();
-let lastRecordedBlob = null;
+let freeOrbit = false, orbYaw = -30, orbPitch = 15, orbDist = 11;
 
 function switchTab(id, btn){
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
@@ -243,9 +292,75 @@ function switchTab(id, btn){
   if(id==='dub') refreshVideos();
 }
 
+function rebuildShotTargets(){
+  const sel = document.getElementById('shTarget');
+  const opts = ['<option value="center">Scene Center</option>'];
+  state.chars.forEach((c,i)=>opts.push(`<option value="char_${i}">🧑 ${c.name}</option>`));
+  state.vehs.forEach((v,i)=>opts.push(`<option value="veh_${i}">🚗 ${v.kind}</option>`));
+  sel.innerHTML = opts.join('');
+  renderShots();
+}
+
+function renderShots(){
+  document.getElementById('shotList').innerHTML = state.shots.map((s,i)=>
+    `<div class="list-item ${i===selShot?'sel':''}" onclick="selectShot(${i})">
+      <span>🎥 Shot ${i+1}: ${s.t0}s–${s.t1}s (${s.size}, ${s.height})</span>
+      ${state.shots.length>1?`<button onclick="event.stopPropagation();state.shots.splice(${i},1);selShot=Math.max(0,selShot-1);renderShots()">x</button>`:''}
+    </div>`).join('');
+  const s = state.shots[selShot]; if(!s) return;
+  document.getElementById('shT0').value = s.t0;
+  document.getElementById('shT1').value = s.t1;
+  document.getElementById('shTarget').value = s.target;
+  document.getElementById('shSize').value = s.size;
+  document.getElementById('shHeight').value = s.height;
+  document.getElementById('shMove').value = s.move;
+  document.getElementById('shYaw').value = s.yaw;
+  document.getElementById('shPitch').value = s.pitch;
+  document.getElementById('shDist').value = s.dist;
+  document.getElementById('lblYaw').textContent = s.yaw+'°';
+  document.getElementById('lblPitch').textContent = s.pitch+'°';
+  document.getElementById('lblDist').textContent = s.dist+'m';
+}
+
+function selectShot(i){ selShot=i; freeOrbit=false; timeSec=state.shots[i].t0+0.1; renderShots(); }
+function addShot(){
+  const last = state.shots[state.shots.length-1];
+  const dur = Number(document.getElementById('sceneDur').value)||12;
+  const t0 = last ? last.t1 : 0;
+  state.shots.push({t0, t1:Math.max(t0+3, dur), target:'center', size:'wide', height:'high', yaw:-25, pitch:24, dist:9.0, move:'arc_r'});
+  selShot = state.shots.length-1; renderShots();
+}
+function applyPresetDist(){
+  const map = {cu:1.4, mcu:1.8, medium:2.6, full:3.4, wide:6.5, set:14.0};
+  document.getElementById('shDist').value = map[document.getElementById('shSize').value] || 5.0;
+}
+function applyPresetPitch(){
+  const map = {low:-10, chest:0, eye:5, high:26, top:62};
+  document.getElementById('shPitch').value = map[document.getElementById('shHeight').value] ?? 5;
+}
+function saveShotEdit(){
+  const s = state.shots[selShot]; if(!s) return;
+  freeOrbit = false;
+  s.t0 = Number(document.getElementById('shT0').value)||0;
+  s.t1 = Number(document.getElementById('shT1').value)||6;
+  s.target = document.getElementById('shTarget').value;
+  s.size = document.getElementById('shSize').value;
+  s.height = document.getElementById('shHeight').value;
+  s.move = document.getElementById('shMove').value;
+  s.yaw = Number(document.getElementById('shYaw').value);
+  s.pitch = Number(document.getElementById('shPitch').value);
+  s.dist = Number(document.getElementById('shDist').value);
+  renderShots();
+}
+function useCurrentOrbit(){
+  const s = state.shots[selShot]; if(!s) return;
+  s.yaw = Math.round(orbYaw); s.pitch = Math.round(orbPitch); s.dist = Math.round(orbDist*10)/10;
+  freeOrbit = false; renderShots();
+}
+
 function renderLists(){
-  document.getElementById('charList').innerHTML = state.chars.map((c,i)=>`<div class="list-item"><span>🧑 ${c.name} (${c.hat})</span><button onclick="state.chars.splice(${i},1);renderLists();rebuildPreview()">x</button></div>`).join('');
-  document.getElementById('vehList').innerHTML = state.vehs.map((v,i)=>`<div class="list-item"><span>🚗 ${v.kind}</span><button onclick="state.vehs.splice(${i},1);renderLists();rebuildPreview()">x</button></div>`).join('');
+  document.getElementById('charList').innerHTML = state.chars.map((c,i)=>`<div class="list-item"><span>🧑 ${c.name} (${c.hat})</span><button onclick="state.chars.splice(${i},1);renderLists();rebuildShotTargets();rebuildPreview()">x</button></div>`).join('');
+  document.getElementById('vehList').innerHTML = state.vehs.map((v,i)=>`<div class="list-item"><span>🚗 ${v.kind}</span><button onclick="state.vehs.splice(${i},1);renderLists();rebuildShotTargets();rebuildPreview()">x</button></div>`).join('');
 }
 
 function addChar(){
@@ -258,7 +373,7 @@ function addChar(){
     prop: document.getElementById('chProp').value,
     sx:sx||0, sy:sy||-6, ex:ex||0, ey:ey||-6
   });
-  renderLists(); rebuildPreview();
+  renderLists(); rebuildShotTargets(); rebuildPreview();
 }
 
 function addVeh(){
@@ -269,52 +384,78 @@ function addVeh(){
     color: document.getElementById('vehCol').value,
     sx:sx||-12, sy:sy||0, ex:ex||12, ey:ey||0
   });
-  renderLists(); rebuildPreview();
+  renderLists(); rebuildShotTargets(); rebuildPreview();
 }
 
-// --- Three.js Live 3D Viewport ---
+// --- Three.js Live 3D Viewport + Mouse Orbit ---
 const wrap = document.getElementById('canvasWrap');
 const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
-renderer.setSize(340, 604);
+renderer.setSize(348, 618);
 renderer.shadowMap.enabled = true;
 wrap.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(48, 340/604, 0.1, 300);
-camera.position.set(0, 4.5, 16);
-camera.lookAt(0, 1.5, 0);
+const camera = new THREE.PerspectiveCamera(48, 348/618, 0.1, 300);
+
+let dragging=false, lx=0, ly=0;
+wrap.addEventListener('mousedown', e=>{ dragging=true; lx=e.clientX; ly=e.clientY; freeOrbit=true; });
+window.addEventListener('mouseup', ()=>dragging=false);
+window.addEventListener('mousemove', e=>{
+  if(!dragging) return;
+  orbYaw -= (e.clientX - lx)*0.45;
+  orbPitch = Math.max(-20, Math.min(78, orbPitch + (e.clientY - ly)*0.35));
+  lx=e.clientX; ly=e.clientY;
+});
+wrap.addEventListener('wheel', e=>{ e.preventDefault(); freeOrbit=true; orbDist=Math.max(1.5, Math.min(32, orbDist + e.deltaY*0.01)); }, {passive:false});
 
 const sun = new THREE.DirectionalLight(0xfff4dc, 1.4);
-sun.position.set(12, 22, 15);
+sun.position.set(14, 24, 15);
 sun.castShadow = true;
-scene.add(sun, new THREE.AmbientLight(0x9fb3d6, 0.7));
+scene.add(sun, new THREE.AmbientLight(0x9fb3d6, 0.72));
 
 const dynamicGroup = new THREE.Group();
 scene.add(dynamicGroup);
-const actors = [];
+const actors = {chars:[], vehs:[]};
 
 function rebuildPreview(){
   while(dynamicGroup.children.length) dynamicGroup.remove(dynamicGroup.children[0]);
-  actors.length = 0;
+  actors.chars=[]; actors.vehs=[];
   const mood = document.getElementById('lookMood').value;
   scene.background = new THREE.Color(mood==='night'?0x0d1526 : mood==='golden_hour'?0xf5b895 : mood==='interior'?0x2a241e : 0x7cb0f0);
   const loc = document.getElementById('locPreset').value;
 
-  // Ground + Road / Floor
-  const gnd = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({color: loc==='airport'?0x486b3f : loc==='harbor'?0x1b4f72 : 0x3b4252}));
+  const gnd = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({
+    color: loc==='airport'?0x486b3f : (loc==='harbor'||loc==='highway_bridge')?0x1b4f72 : (loc==='lab'?0xeef2f6 : loc==='courtroom'?0x6b472c : loc==='prison'?0x4b5362 : loc==='bank_vault'?0xd5cbb8 : 0x3b4252)
+  }));
   gnd.rotation.x = -Math.PI/2; gnd.receiveShadow = true; dynamicGroup.add(gnd);
+
   if(loc==='downtown' || loc==='highway_bridge' || loc==='airport'){
-    const road = new THREE.Mesh(new THREE.BoxGeometry(80, 0.1, 10), new THREE.MeshStandardMaterial({color:0x22252a}));
+    const road = new THREE.Mesh(new THREE.BoxGeometry(90, 0.12, loc==='airport'?16:10), new THREE.MeshStandardMaterial({color:0x22252a}));
     road.receiveShadow = true; dynamicGroup.add(road);
-    for(let x=-30;x<=30;x+=6){
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.12, 0.25), new THREE.MeshStandardMaterial({color:0xf0b92b}));
+    for(let x=-36;x<=36;x+=6){
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.14, 0.25), new THREE.MeshStandardMaterial({color:loc==='airport'?0xf5f6fa:0xf0b92b}));
       dash.position.set(x, 0, 0); dynamicGroup.add(dash);
     }
   }
   if(loc==='downtown'){
     for(let i=-3;i<=3;i++){
       const h = 8 + Math.abs(i*3)%10;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(5, h, 5), new THREE.MeshStandardMaterial({color: i%2?0xd8dee9:0x4c566a}));
-      b.position.set(i*7, h/2, -11); b.castShadow = true; dynamicGroup.add(b);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(5.5, h, 5.5), new THREE.MeshStandardMaterial({color: i%2?0xd8dee9:0x4c566a}));
+      b.position.set(i*7.5, h/2, -12); b.castShadow = true; dynamicGroup.add(b);
+    }
+  } else if(loc==='airport'){
+    const twr = new THREE.Mesh(new THREE.BoxGeometry(4, 14, 4), new THREE.MeshStandardMaterial({color:0xdfe6e9}));
+    twr.position.set(-14, 7, -14); dynamicGroup.add(twr);
+    const hng = new THREE.Mesh(new THREE.BoxGeometry(16, 7, 12), new THREE.MeshStandardMaterial({color:0x7f8c8d}));
+    hng.position.set(12, 3.5, -16); dynamicGroup.add(hng);
+  } else if(loc==='prison'){
+    for(let x=-4;x<=4;x++){
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,4), new THREE.MeshStandardMaterial({color:0x2c3e50}));
+      bar.position.set(x*0.6, 2, -2); dynamicGroup.add(bar);
+    }
+  } else if(loc==='bank_vault' || loc==='courtroom'){
+    for(let x=-5;x<=5;x+=5){
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,4.5), new THREE.MeshStandardMaterial({color:0xe8e2d5}));
+      col.position.set(x, 2.25, -4); dynamicGroup.add(col);
     }
   }
 
@@ -328,25 +469,35 @@ function rebuildPreview(){
     const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035), new THREE.MeshBasicMaterial({color:0x111111}));
     eyeL.position.set(-0.1, 1.72, 0.29);
     const eyeR = eyeL.clone(); eyeR.position.x = 0.1;
+    if(c.hat!=='none'){
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.34,0.25,16), new THREE.MeshStandardMaterial({color: c.hat==='police_cap'?0x1f2d4d : c.hat==='crown'?0xe8b730 : 0x333333}));
+      hat.position.y = 1.98; g.add(hat);
+    }
     const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.6), new THREE.MeshStandardMaterial({color:0x1a1a1a}));
     legL.position.set(-0.1, 0.3, 0);
     const legR = legL.clone(); legR.position.x = 0.1;
     g.add(body, head, eyeL, eyeR, legL, legR);
     dynamicGroup.add(g);
-    actors.push({type:'char', obj:g, legL, legR, sx:c.sx, sy:-c.sy, ex:c.ex, ey:-c.ey});
+    actors.chars.push({obj:g, legL, legR, sx:c.sx, sy:-c.sy, ex:c.ex, ey:-c.ey});
   });
 
-  // 3D Vehicles
+  // 3D Vehicles + Wheels + Glass
   state.vehs.forEach(v=>{
     const g = new THREE.Group();
     const isAir = v.kind==='helicopter'||v.kind==='airliner';
-    const bod = new THREE.Mesh(new THREE.BoxGeometry(isAir?5:3.8, isAir?1.2:0.9, isAir?1.5:1.8), new THREE.MeshStandardMaterial({color:v.color, roughness:0.3}));
-    bod.position.y = isAir?6:0.75; bod.castShadow = true;
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 1.5), new THREE.MeshStandardMaterial({color:0x9be0f5, transparent:true, opacity:0.55}));
-    cab.position.set(0, isAir?6.6:1.45, 0);
+    const bod = new THREE.Mesh(new THREE.BoxGeometry(isAir?5:3.8, isAir?1.2:0.7, isAir?1.5:1.8), new THREE.MeshStandardMaterial({color:v.color, roughness:0.28}));
+    bod.position.y = isAir?7:0.65; bod.castShadow = true;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.65, 1.5), new THREE.MeshStandardMaterial({color:0x9be0f5, transparent:true, opacity:0.45}));
+    cab.position.set(0, isAir?7.6:1.3, 0);
     g.add(bod, cab);
+    if(!isAir && v.kind!=='speedboat'){
+      [[-1.2,0.9],[-1.2,-0.9],[1.2,0.9],[1.2,-0.9]].forEach(([wx,wz])=>{
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,0.24,16), new THREE.MeshStandardMaterial({color:0x191b1f}));
+        wh.rotation.x = Math.PI/2; wh.position.set(wx, 0.35, wz); g.add(wh);
+      });
+    }
     dynamicGroup.add(g);
-    actors.push({type:'veh', obj:g, sx:v.sx, sy:-v.sy, ex:v.ex, ey:-v.ey});
+    actors.vehs.push({obj:g, sx:v.sx, sy:-v.sy, ex:v.ex, ey:-v.ey});
   });
 }
 
@@ -354,20 +505,52 @@ function animate(now){
   requestAnimationFrame(animate);
   const dt = Math.min(0.1, (now - lastTs)/1000); lastTs = now;
   const dur = Math.max(2, Number(document.getElementById('sceneDur').value)||12);
+  document.getElementById('scrubBar').max = dur;
   if(playing) timeSec = (timeSec + dt) % dur;
   const u = timeSec / dur;
   document.getElementById('timeLbl').textContent = timeSec.toFixed(1) + ' s';
-  actors.forEach(a=>{
+  if(playing) document.getElementById('scrubBar').value = timeSec.toFixed(1);
+
+  actors.chars.forEach(a=>{
     a.obj.position.x = a.sx + (a.ex - a.sx)*u;
     a.obj.position.z = a.sy + (a.ey - a.sy)*u;
-    if(a.type==='char'){
-      const sw = Math.sin(timeSec*9)*0.55;
-      a.legL.rotation.x = sw; a.legR.rotation.x = -sw;
-    }
+    const sw = Math.sin(timeSec*9)*0.55;
+    a.legL.rotation.x = sw; a.legR.rotation.x = -sw;
   });
+  actors.vehs.forEach(a=>{
+    a.obj.position.x = a.sx + (a.ex - a.sx)*u;
+    a.obj.position.z = a.sy + (a.ey - a.sy)*u;
+  });
+
+  // Camera from active Shot or Free Mouse Orbit
+  let yaw = orbYaw, pitch = orbPitch, dist = orbDist, tx=0, ty=1.2, tz=0;
+  let hudTxt = 'Free Mouse View (click Snap Shot to save)';
+  if(!freeOrbit){
+    const si = Math.max(0, state.shots.findIndex(s=>timeSec>=s.t0 && timeSec<=s.t1));
+    const sh = state.shots[si] || state.shots[0];
+    if(sh){
+      const su = Math.max(0, Math.min(1, (timeSec - sh.t0)/Math.max(0.1, sh.t1 - sh.t0)));
+      yaw = sh.yaw + (sh.move==='arc_r'?18*su : sh.move==='arc_l'?-18*su : 0);
+      pitch = sh.pitch + (sh.move==='crane'?14*su : 0);
+      dist = sh.dist * (sh.move==='push'?(1-0.25*su) : sh.move==='pull'?(1+0.3*su) : 1);
+      if(sh.target.startsWith('char_')){
+        const ac = actors.chars[Number(sh.target.split('_')[1])];
+        if(ac){ tx=ac.obj.position.x; tz=ac.obj.position.z; ty=1.25; }
+      } else if(sh.target.startsWith('veh_')){
+        const av = actors.vehs[Number(sh.target.split('_')[1])];
+        if(av){ tx=av.obj.position.x; tz=av.obj.position.z; ty=1.1; }
+      }
+      orbYaw=yaw; orbPitch=pitch; orbDist=dist;
+      hudTxt = `Shot ${state.shots.indexOf(sh)+1} · ${sh.size} · ${sh.height}`;
+    }
+  }
+  document.getElementById('hudShot').textContent = hudTxt;
+  const ry = yaw*Math.PI/180, rp = pitch*Math.PI/180;
+  camera.position.set(tx + dist*Math.sin(ry)*Math.cos(rp), ty + dist*Math.sin(rp), tz + dist*Math.cos(ry)*Math.cos(rp));
+  camera.lookAt(tx, ty, tz);
   renderer.render(scene, camera);
 }
-renderLists(); rebuildPreview(); requestAnimationFrame(animate);
+renderLists(); rebuildShotTargets(); rebuildPreview(); requestAnimationFrame(animate);
 
 function togglePlay(){
   playing = !playing;
@@ -376,22 +559,21 @@ function togglePlay(){
 
 function recordWebM(){
   const dur = Math.max(2, Number(document.getElementById('sceneDur').value)||12);
+  freeOrbit = false; timeSec = 0; playing = true;
   const stream = renderer.domElement.captureStream(30);
   const rec = new MediaRecorder(stream, {mimeType:'video/webm'});
   const chunks = [];
   rec.ondataavailable = e=>{ if(e.data.size) chunks.push(e.data); };
   rec.onstop = ()=>{
-    lastRecordedBlob = new Blob(chunks, {type:'video/webm'});
-    document.getElementById('studioStatus').textContent = 'Recorded WebM! Switch to Tab 2 to add Kokoro Voiceover + Subtitles or upload it directly.';
-    const url = URL.createObjectURL(lastRecordedBlob);
-    const v = document.getElementById('dubVideo'); v.src = url;
-    // Automatically stage into dub tab upload
+    const blob = new Blob(chunks, {type:'video/webm'});
+    document.getElementById('studioStatus').textContent = 'Recorded WebM! Switch to Tab 2 (AI Voiceover & Subtitles) — it is already loaded!';
+    document.getElementById('dubVideo').src = URL.createObjectURL(blob);
     const dt = new DataTransfer();
-    dt.items.add(new File([lastRecordedBlob], 'studio_recording.webm', {type:'video/webm'}));
+    dt.items.add(new File([blob], 'studio_recording.webm', {type:'video/webm'}));
     document.getElementById('dubFile').files = dt.files;
   };
-  timeSec = 0; playing = true; rec.start();
-  document.getElementById('studioStatus').textContent = `Recording live 3D canvas for ${dur}s...`;
+  rec.start();
+  document.getElementById('studioStatus').textContent = `Recording multi-shot 3D canvas for ${dur}s...`;
   setTimeout(()=>rec.stop(), dur*1000);
 }
 
@@ -400,7 +582,7 @@ async function renderBlender(){
     location: document.getElementById('locPreset').value,
     look: document.getElementById('lookMood').value,
     duration: Number(document.getElementById('sceneDur').value)||12,
-    chars: state.chars, vehs: state.vehs,
+    chars: state.chars, vehs: state.vehs, shots: state.shots,
     script: document.getElementById('studioScript').value
   };
   document.getElementById('studioStatus').textContent = 'Starting Blender render (auto EEVEE/Cycles)...';
@@ -418,9 +600,7 @@ async function refreshVideos(){
 }
 
 function previewLocalVideo(inp){
-  if(inp.files && inp.files[0]){
-    document.getElementById('dubVideo').src = URL.createObjectURL(inp.files[0]);
-  }
+  if(inp.files && inp.files[0]) document.getElementById('dubVideo').src = URL.createObjectURL(inp.files[0]);
 }
 
 async function runDub(){
@@ -481,27 +661,34 @@ def _build_scene_from_ui(proj_dir, data):
         f"set_{loc}(A)",
         "t_end = max(T.dur, " + str(dur) + ")",
     ]
-    focus_target = "A"
     for idx, c in enumerate(data.get("chars", [])):
         nm = c["name"]
         z = 0.14 if loc in ("downtown", "highway_bridge") else 0.02
-        py_lines.append(f"{nm} = char({nm!r}, A + V({c['sx']}, {c['sy']}, {z}), face=1, expr='grin')")
-        py_lines.append(f"{nm}.walk(0.0, t_end, A + V({c['ex']}, {c['ey']}, {z}))")
+        py_lines.append(f"char_{idx} = char({nm!r}, A + V({c['sx']}, {c['sy']}, {z}), face=1, expr='grin')")
+        py_lines.append(f"char_{idx}.walk(0.0, t_end, A + V({c['ex']}, {c['ey']}, {z}))")
         if c.get("prop") and c["prop"] != "none":
-            py_lines.append(f"{nm}.hold_3d({c['prop']!r}, side='r')")
-        if idx == 0:
-            focus_target = nm
+            py_lines.append(f"char_{idx}.hold_3d({c['prop']!r}, side='r')")
     for idx, v in enumerate(data.get("vehs", [])):
         kd = v["kind"]
         if kd in ("helicopter", "airliner"):
-            py_lines.append(f"v{idx} = aircraft({kd!r}, at=A + V({v['sx']}, {v['sy']}, 10), color={v['color']!r}).fly_path(0.0, t_end, [A + V({v['ex']}, {v['ey']}, 10)])")
+            py_lines.append(f"veh_{idx} = aircraft({kd!r}, at=A + V({v['sx']}, {v['sy']}, 10), color={v['color']!r}).fly_path(0.0, t_end, [A + V({v['ex']}, {v['ey']}, 10)])")
         elif kd == "speedboat":
-            py_lines.append(f"v{idx} = boat({kd!r}, at=A + V({v['sx']}, {v['sy']}, -0.8), color={v['color']!r}).sail_path(0.0, t_end, [A + V({v['ex']}, {v['ey']}, -0.8)])")
+            py_lines.append(f"veh_{idx} = boat({kd!r}, at=A + V({v['sx']}, {v['sy']}, -0.8), color={v['color']!r}).sail_path(0.0, t_end, [A + V({v['ex']}, {v['ey']}, -0.8)])")
         else:
-            py_lines.append(f"v{idx} = vehicle({kd!r}, at=A + V({v['sx']}, {v['sy']}, 0.04), color={v['color']!r}, headlights=True).drive(0.0, t_end, A + V({v['ex']}, {v['ey']}, 0.04))")
-        if idx == 0 and focus_target == "A":
-            focus_target = f"v{idx}"
-    py_lines.append(f"Cam(0.0, t_end, {focus_target}, size='wide', height='eye', yaw=-30, dist=7.0, look={look!r}, into='cut').follow({focus_target}, lag=0.2).arc(18)")
+            py_lines.append(f"veh_{idx} = vehicle({kd!r}, at=A + V({v['sx']}, {v['sy']}, 0.04), color={v['color']!r}, headlights=True).drive(0.0, t_end, A + V({v['ex']}, {v['ey']}, 0.04))")
+
+    shots = data.get("shots") or [{"t0": 0, "t1": dur, "target": "center", "size": "wide", "height": "eye", "yaw": -30, "pitch": 10, "dist": 7.0, "move": "arc_r"}]
+    for i, sh in enumerate(shots):
+        tg = "A" if sh.get("target", "center") == "center" else sh["target"]
+        t0, t1 = float(sh["t0"]), float(sh["t1"])
+        if i == len(shots) - 1:
+            t1_expr = f"max({t1}, t_end)"
+        else:
+            t1_expr = str(t1)
+        mv = sh.get("move", "arc_r")
+        beat = ".arc(18)" if mv == "arc_r" else ".arc(-18)" if mv == "arc_l" else ".push(0.35)" if mv == "push" else ".pull(0.35)" if mv == "pull" else ".crane(12)"
+        follow_s = f".follow({tg}, lag=0.18)" if tg != "A" else ""
+        py_lines.append(f"Cam({t0}, {t1_expr}, {tg}, size={sh['size']!r}, height={sh['height']!r}, yaw={sh['yaw']}, pitch={sh['pitch']}, dist={sh['dist']}, look={look!r}, into='cut'){follow_s}{beat}")
     open(os.path.join(proj_dir, "scene.py"), "w", encoding="utf-8").write("\n".join(py_lines) + "\n")
 
 
@@ -576,7 +763,6 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             msg = BytesParser(policy=email_default).parsebytes(f"Content-Type: {ct}\r\nMIME-Version: 1.0\r\n\r\n".encode("utf-8") + raw_body)
             fields, files = {}, {}
             for part in msg.iter_parts():
-                cd = part.get_content_disposition()
                 name_p = part.get_param("name", header="content-disposition")
                 if not name_p: continue
                 fn_p = part.get_filename()
@@ -623,7 +809,7 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8765
-    print(f"Stickman 3D Studio running at http://localhost:{port}")
+    print(f"Stickman 3D Studio running at http://localhost:{port}", flush=True)
     if "--no-browser" not in sys.argv:
         threading.Timer(0.8, lambda: webbrowser.open(f"http://localhost:{port}")).start()
     socketserver.ThreadingTCPServer.allow_reuse_address = True
