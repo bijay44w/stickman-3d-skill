@@ -174,16 +174,78 @@ LOOKS = {
 }
 
 
+def _pick_render_engine():
+    """Choose render engine: STUDIO_ENGINE env var -> kit/env.json render_engine -> BLENDER_EEVEE."""
+    e = os.environ.get("STUDIO_ENGINE")
+    if e:
+        return "CYCLES" if e.upper() == "CYCLES" else "BLENDER_EEVEE"
+    ep = os.path.join(KIT, "env.json")
+    if os.path.exists(ep):
+        try:
+            re_ = json.load(open(ep, encoding="utf-8")).get("render_engine")
+            if re_ in ("BLENDER_EEVEE", "CYCLES"):
+                return re_
+        except Exception:
+            pass
+    return "BLENDER_EEVEE"
+
+
+def _configure_cycles(sc, samples=None):
+    """Fast, clean Cycles config (auto-detects GPU if present, otherwise optimized CPU + OpenImageDenoise)."""
+    sc.render.engine = "CYCLES"
+    cy = sc.cycles
+    cy.samples = 10 if PREVIEW else int(samples or os.environ.get("STUDIO_SAMPLES", "20"))
+    _try(cy, "use_adaptive_sampling", True)
+    _try(cy, "adaptive_threshold", 0.035 if PREVIEW else 0.02)
+    _try(cy, "use_denoising", True)
+    _try(cy, "denoiser", "OPENIMAGEDENOISE")
+    _try(cy, "denoising_input_passes", "RGB_ALBEDO_NORMAL")
+    # Fast bounce limits (3-4x faster on CPU while keeping clean indirect light & glass)
+    _try(cy, "max_bounces", 4)
+    _try(cy, "diffuse_bounces", 2)
+    _try(cy, "glossy_bounces", 2)
+    _try(cy, "transmission_bounces", 4)
+    _try(cy, "transparent_max_bounces", 4)
+    _try(cy, "volume_bounces", 0)
+    _try(cy, "sample_clamp_indirect", 8.0)
+    # Try GPU device if available (OPTIX -> CUDA -> HIP -> METAL), else CPU
+    device_set = "CPU"
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for bt in ("OPTIX", "CUDA", "HIP", "METAL"):
+            try:
+                prefs.compute_device_type = bt
+                prefs.get_devices()
+                devs = [d for d in prefs.devices if d.type != "CPU"]
+                if devs:
+                    for d in prefs.devices:
+                        d.use = True
+                    cy.device = "GPU"
+                    device_set = f"GPU ({bt})"
+                    break
+            except Exception:
+                pass
+    except Exception:
+        pass
+    if device_set == "CPU":
+        _try(cy, "device", "CPU")
+    print(f"[studio] render engine: CYCLES on {device_set}, {cy.samples} samples (denoised)")
+
+
 def setup(duration=None, samples=None):
-    """empty scene, EEVEE, 1080x1920 at 30 fps, sky, sun, colour management, depth of field"""
+    """empty scene, auto EEVEE (GPU) or Cycles (CPU/GPU), 1080x1920 at 30 fps, sky, sun, colour management, depth of field"""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     dur = duration or T.dur
     sc.render.fps = FPS
     sc.frame_start, sc.frame_end = 1, fr(dur) - 1
-    sc.render.engine = "BLENDER_EEVEE"
     sc.render.resolution_x, sc.render.resolution_y = 1080, 1920
     sc.render.resolution_percentage = 50 if PREVIEW else 100
+    engine = _pick_render_engine()
+    if engine == "CYCLES":
+        _configure_cycles(sc, samples=samples)
+    else:
+        sc.render.engine = "BLENDER_EEVEE"
     ee = sc.eevee
     _try(ee, "taa_render_samples", 8 if PREVIEW else int(samples or os.environ.get("STUDIO_SAMPLES", "24")))
     # v2 light (names checked against Blender 5.2's EEVEE): screen-space ray tracing for reflections and bounce light,

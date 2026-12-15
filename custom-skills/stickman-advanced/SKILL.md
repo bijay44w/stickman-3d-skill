@@ -47,7 +47,11 @@ PY kit/assets.py list
 
 (`PY` and `BLENDER` below mean the `python` and `blender` paths inside `kit/env.json`.)
 
-**Hardware & Speed Note**: `kit/setup.py` automatically runs a live EEVEE GPU shader probe. If Blender 5.2's EEVEE Next compute shaders are unsupported by an integrated GPU (such as older AMD Radeon iGPUs), `setup.py` automatically downloads and selects **Blender 4.1 LTS (Classic EEVEE)** with ambient occlusion, bloom, SSR, and soft shadows (~2 s per preview still on iGPU!). Always time `--stills` first; for full 60 s renders on integrated GPUs, offer `--preview` (540x960, 8 samples, upscaled cleanly to 1080x1920 in `finish.py`) or `STUDIO_SAMPLES=12` so a 60 s Short finishes in ~45-60 minutes instead of several hours.
+**Runs Anywhere (Auto EEVEE GPU or Cycles CPU)**:
+- `kit/setup.py` automatically probes Blender's live renderer on the current machine and writes `"render_engine"` into `kit/env.json`:
+  - **GPU machines**: selects **EEVEE** (tries Blender 5.2 first, or falls back to Blender 4.1 LTS Classic EEVEE on integrated GPUs like AMD Radeon) for ~1.5–3 s/frame speed.
+  - **CPU-only / headless VMs (no GPU)**: automatically falls back to **Cycles (`CPU` + OpenImageDenoise + adaptive sampling + 4-bounce cap)** so it renders cleanly anywhere without crashing!
+- You can also override anytime with `--engine cycles` or `--engine eevee` on `kit/render.py` (or `STUDIO_ENGINE=CYCLES`). On modest hardware, use `--preview` (540x960, upscaled cleanly to 1080x1920 in `finish.py`) for fast turnarounds.
 
 ---
 

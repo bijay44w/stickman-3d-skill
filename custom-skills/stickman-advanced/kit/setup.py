@@ -58,21 +58,35 @@ def find_python():
     return py, ff
 
 
-def blender_ok(p):
+def _probe_engine(p):
+    """Returns 'BLENDER_EEVEE' if GPU EEVEE renders cleanly, 'CYCLES' if only CPU Cycles works, or None."""
     try:
         out = subprocess.run([p, "-b", "--factory-startup", "--version"], capture_output=True, text=True, timeout=180).stdout
         m = re.search(r"Blender (\d+)\.(\d+)", out)
-        if not m or (int(m.group(1)), int(m.group(2))) < (4, 1):
-            return False
-        # Verify EEVEE actually compiles shaders on this GPU (Blender 4.2+ EEVEE Next crashes on older AMD Radeon iGPUs)
-        chk = ("import bpy, os, tempfile; sc=bpy.context.scene; sc.render.engine='BLENDER_EEVEE'; "
-               "sc.render.resolution_x=64; sc.render.resolution_y=64; "
-               "sc.render.filepath=os.path.join(tempfile.gettempdir(), 'agy_eevee_probe.png'); "
-               "bpy.ops.render.render(write_still=True); print('EEVEE_PROBE_OK')")
-        r = subprocess.run([p, "-b", "--factory-startup", "--python-expr", chk], capture_output=True, text=True, timeout=60)
-        return r.returncode == 0 and "EEVEE_PROBE_OK" in r.stdout
+        if not m or (int(m.group(1)), int(m.group(2))) < (4, 0):
+            return None
+        chk_ee = ("import bpy, os, tempfile; sc=bpy.context.scene; sc.render.engine='BLENDER_EEVEE'; "
+                  "sc.render.resolution_x=64; sc.render.resolution_y=64; "
+                  "sc.render.filepath=os.path.join(tempfile.gettempdir(), 'agy_eevee_probe.png'); "
+                  "bpy.ops.render.render(write_still=True); print('EEVEE_PROBE_OK')")
+        r = subprocess.run([p, "-b", "--factory-startup", "--python-expr", chk_ee], capture_output=True, text=True, timeout=60)
+        if r.returncode == 0 and "EEVEE_PROBE_OK" in r.stdout:
+            return "BLENDER_EEVEE"
+        # Headless CPU-only VM / no GPU: verify Cycles CPU works cleanly
+        chk_cy = ("import bpy, os, tempfile; sc=bpy.context.scene; sc.render.engine='CYCLES'; "
+                  "sc.cycles.samples=1; sc.render.resolution_x=64; sc.render.resolution_y=64; "
+                  "sc.render.filepath=os.path.join(tempfile.gettempdir(), 'agy_cycles_probe.png'); "
+                  "bpy.ops.render.render(write_still=True); print('CYCLES_PROBE_OK')")
+        r2 = subprocess.run([p, "-b", "--factory-startup", "--python-expr", chk_cy], capture_output=True, text=True, timeout=60)
+        if r2.returncode == 0 and "CYCLES_PROBE_OK" in r2.stdout:
+            return "CYCLES"
     except Exception:
-        return False
+        pass
+    return None
+
+
+def blender_ok(p):
+    return _probe_engine(p) is not None
 
 
 def _download_blender(major_minor, local):
@@ -115,17 +129,30 @@ def find_blender():
         pats += ["/usr/bin/blender", "/snap/bin/blender", os.path.expanduser("~/blender*/blender")]
     for pat in pats:
         cands += sorted(glob.glob(pat, recursive=True), reverse=True)
+    cycles_fallback = None
     for c in cands:
-        if os.path.isfile(c) and blender_ok(c):
-            return c
+        if os.path.isfile(c):
+            eng = _probe_engine(c)
+            if eng == "BLENDER_EEVEE":
+                return c, "BLENDER_EEVEE"
+            if eng == "CYCLES" and cycles_fallback is None:
+                cycles_fallback = c
+    if cycles_fallback:
+        return cycles_fallback, "CYCLES"
     if platform.system() == "Darwin":
         sys.exit("No Blender found. Install Blender from https://www.blender.org/download/ (free), then run this again.")
-    # Try Blender 5.2 first; if EEVEE Next compute shaders fail on this GPU, automatically fall back to Blender 4.1 LTS (classic EEVEE)
+    # Try Blender 5.2 first; if EEVEE Next compute shaders fail on this GPU, automatically fall back to Blender 4.1 LTS (classic EEVEE) or Cycles CPU
     for ver in ("5.2", "4.1"):
         got = _download_blender(ver, local)
         if got:
-            return got
-    sys.exit("portable Blender did not pass EEVEE GPU check")
+            eng = _probe_engine(got)
+            if eng == "BLENDER_EEVEE":
+                return got, "BLENDER_EEVEE"
+            if eng == "CYCLES" and cycles_fallback is None:
+                cycles_fallback = got
+    if cycles_fallback:
+        return cycles_fallback, "CYCLES"
+    sys.exit("could not find or run Blender (neither EEVEE nor Cycles)")
 
 
 def find_kokoro():
@@ -180,11 +207,12 @@ def find_font():
 
 def main():
     py, ff = find_python(); say("python:", py)
-    bl = find_blender(); say("blender:", bl)
+    bl, engine = find_blender(); say("blender:", bl, f"(default engine: {engine})")
     km, kv = find_kokoro(); say("kokoro:", km)
     wh = find_whisper(py); say("timing model:", wh)
     font = find_font(); say("font:", font)
-    env = {"python": py, "blender": bl, "ffmpeg": ff, "kokoro_model": km, "kokoro_voices": kv, "whisper": wh, "font": font}
+    env = {"python": py, "blender": bl, "render_engine": engine, "ffmpeg": ff,
+           "kokoro_model": km, "kokoro_voices": kv, "whisper": wh, "font": font}
     json.dump(env, open(os.path.join(KIT, "env.json"), "w"), indent=1)
     say("wrote", os.path.join(KIT, "env.json"))
     print(json.dumps(env, indent=1))

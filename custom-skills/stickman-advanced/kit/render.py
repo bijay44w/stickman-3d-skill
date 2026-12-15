@@ -27,6 +27,9 @@ if "--v3b" in argv:       # round v3b: the art route (painted sheets and drawn c
     os.environ["STUDIO_V3B"] = "1"
 if "--preview" in argv or (opt("--stills") == "auto"):
     os.environ["STUDIO_PREVIEW"] = "1"
+if opt("--engine"):
+    eng = opt("--engine").strip().lower()
+    os.environ["STUDIO_ENGINE"] = "CYCLES" if eng == "cycles" else "BLENDER_EEVEE"
 sys.path.insert(0, KIT)
 t_start = time.time()
 

@@ -6,7 +6,7 @@ An upgraded AI agent skill (`custom-skills/stickman-advanced/` + `custom-skills/
 - **Driving 3D Cars & Vehicles (`vehicle()`)**: 50+ CC0 3D vehicles (`taxi`, `police`, `sedan`, `suv`, `ambulance`, `firetruck`, `truck`, `race`, etc.) with **automatic spinning & steering 3D wheels**, smooth Catmull-Rom curve driving (`drive_path`), skid/crash spin-outs (`spin_out`), glowing headlights/taillights, and flashing red/blue emergency sirens.
 - **1,100+ Free CC0 3D World Models & PBR Materials**: One-command downloader (`kit/assets.py`) for 11 **Kenney** 3D kits (cars, roads, skyscrapers, suburban, industrial, racing, trains, castles, nature, furniture, space) and **Poly Haven** 2K HDRI skies & PBR textures, plus `load_glb()` for any custom `.glb` model.
 - **Local AI Voice & Word-Exact Captions**: **Kokoro-82M** ONNX narrator + multi-voice character quotes, **faster-whisper** word-level timestamps, moving film camera (`Cam`) with cross-dissolves, color grading, and `-14 LUFS` broadcast loudness (`kit/finish.py`).
-- **Smart GPU Compatibility**: `kit/setup.py` automatically probes EEVEE GPU shader support — using **Blender 5.2** on modern GPUs and automatically falling back to **Blender 4.1 LTS (Classic EEVEE)** on integrated GPUs (such as AMD Radeon iGPUs).
+- **Runs Anywhere (Auto GPU EEVEE or CPU Cycles)**: `kit/setup.py` automatically probes the machine — selecting **EEVEE** on GPU systems (Blender 5.2, or Blender 4.1 LTS on older iGPUs) and automatically falling back to **Cycles (`CPU` + OpenImageDenoise + adaptive sampling)** on CPU-only / headless VMs. Force either anytime with `--engine cycles` or `--engine eevee`.
 
 ---
 
