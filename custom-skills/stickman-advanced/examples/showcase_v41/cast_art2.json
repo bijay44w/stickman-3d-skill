@@ -1,0 +1,11 @@
+{
+  "bodies": {
+    "driver": "body_driver",
+    "pilot": "body_pilot"
+  },
+  "legs": {
+    "driver": "boots",
+    "pilot": "boots"
+  },
+  "body_h": 0.64
+}

@@ -21,7 +21,7 @@
    "start": 1,
    "look": "sunny",
    "kind": "Cam",
-   "name": "supercar_heli"
+   "name": "downtown_2d"
   },
   {
    "i": 1,
@@ -30,7 +30,7 @@
    "start": 136,
    "look": "golden_hour",
    "kind": "Cam",
-   "name": "airport_pilot"
+   "name": "airport_2d_pilot"
   }
  ]
 }

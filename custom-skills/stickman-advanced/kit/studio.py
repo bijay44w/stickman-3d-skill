@@ -4190,6 +4190,8 @@ class Char:
         self.gags = []
         self.marches = []
         self.bounces = []
+        self.sits = []
+        self.rides = []
         self.phase = (shash(name) % 628) / 100.0
         self.hz = 1.3
         self.pos0 = Vector(at)
@@ -4202,6 +4204,44 @@ class Char:
         phase: give marching soldiers the same phase (0) so they step together; leave None for a natural random step."""
         if face is not None: self.facing.append((t0, face))
         self.moves.append((t0, t1, None, Vector(to), True, "linear", hz, phase)); return self
+
+    def run(self, t0, t1, to, face=None, hz=2.4):
+        """run fast between t0 and t1 with forward lean"""
+        self.tilt(t0, t1, -12)
+        return self.walk(t0, t1, to, face=face, hz=hz)
+
+    def sit(self, t0, t1):
+        """seated pose between t0 and t1"""
+        self.sits.append((float(t0), float(t1))); return self
+
+    def ride(self, vehicle, t0=0.0, t1=None, seat=(0.0, 0.0, 0.45), visible=True):
+        """ride inside or on a 3D Vehicle/Aircraft/Boat between t0 and t1"""
+        t1 = float(T.dur + 5.0 if t1 is None else t1)
+        self.rides.append((float(t0), t1, vehicle, Vector(seat), bool(visible)))
+        return self
+
+    def hold_2d(self, name, side="r", size=0.38):
+        """hold a 2D game prop PNG from kit/art_v3b/ (e.g. 'prop_briefcase', 'prop_money_bag', 'prop_megaphone',
+        'prop_wrench', 'prop_trophy', 'prop_radio') in the 2D character's hand"""
+        info = _art(name)
+        if info is None:
+            print(f"hold_2d: '{name}.png' not found in kit/art_v3b/"); return None
+        _, pw, ph, _ = info
+        h = float(size); w = h * pw / max(1, ph)
+        arm = self.arm_r if side == "r" else self.arm_l
+        meta = _cast(); ARM = meta["arm"]
+        bm = bmesh.new()
+        vs = [bm.verts.new((-w / 2, 0, -h / 2)), bm.verts.new((w / 2, 0, -h / 2)), bm.verts.new((w / 2, 0, h / 2)), bm.verts.new((-w / 2, 0, h / 2))]
+        f = bm.faces.new(vs); uvl = bm.loops.layers.uv.new("UVMap")
+        for loop, co in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): loop[uvl].uv = co
+        me = bpy.data.meshes.new(f"{self.name}_prop_{name}"); bm.to_mesh(me); bm.free()
+        ob = _link(bpy.data.objects.new(f"{self.name}_prop_{name}", me))
+        ob.data.materials.append(_art_card_mat(name))
+        ob.visible_shadow = False
+        ob.parent = arm
+        ob.location = (0.04 if side == "r" else -0.04, -0.015, -ARM)
+        self.carried = list(getattr(self, "carried", [])) + [ob]
+        return ob
 
     def march(self, t0, t1, phase=0.0, hz=1.3):
         """step on the spot (legs swing, no travel): marching in place, stomping, waiting impatiently"""
@@ -4261,6 +4301,11 @@ class Char:
     # --- evaluation ---
     def _pos(self, t):
         """position at time t, whether walking, and the step rhythm (hz, phase) of the walk in progress"""
+        for (r0, r1, veh, seat, _vis) in getattr(self, "rides", ()):
+            if r0 <= t <= r1:
+                vp, vyaw = veh.pose_at(t)
+                Rm = Matrix.Rotation(math.radians(vyaw), 3, "Z")
+                return vp + Rm @ seat, False, (self.hz, self.phase)
         p = self.pos0.copy(); walking = False; rhythm = (self.hz, self.phase)
         for (t0, t1, a, b, wk, kind, hz, ph) in sorted(self.moves, key=lambda m: m[0]):
             if t < t0: break
@@ -4313,8 +4358,11 @@ class Char:
         face_now = "unset"
         K = KEYS
         frames = self._active_frames()
+        if getattr(self, "rides", None):
+            frames = list(range(1, bpy.context.scene.frame_end + 2))
         for f in frames:
             t = (f - 1) / FPS
+            riding = next(((veh, seat, rvis) for (r0, r1, veh, seat, rvis) in getattr(self, "rides", ()) if r0 <= t <= r1), None)
             p, walking, (whz, wph) = self._pos(t)
             face = self._at(self.facing, t, self.face0)
             k = self.k
@@ -4322,12 +4370,14 @@ class Char:
             for (m0, m1, mph, mhz) in self.marches:
                 if m0 <= t < m1:
                     walking = True; ph = t * mhz * 2 * math.pi + mph
+            sitting = riding is not None or any(s0 <= t <= s1 for (s0, s1) in getattr(self, "sits", ()))
             idle = math.sin(t * 1.7 + self.seed)
             extra = Vector((0, 0, 0))
             for (b0, b1, amp, bhz, axis, grow, steps) in self.bounces:
                 extra[axis] += bounce_value(t, b0, b1, amp, bhz, grow, steps)
-            bob = 0.035 * abs(math.sin(ph)) if walking else 0.008 * math.sin(t * 2.2 + self.seed)
-            loc = p + Vector((0, 0, bob * k)) + extra
+            bob = (0.035 * abs(math.sin(ph)) if walking else 0.008 * math.sin(t * 2.2 + self.seed)) if not sitting else 0.0
+            drop = -0.22 * k if (sitting and riding is None) else 0.0
+            loc = p + Vector((0, 0, bob * k + drop)) + extra
             K.vec(self.root, "location", f, loc)
             K.vec(self.root, "scale", f, (k, k, k)); K.vec(self.flip, "scale", f, (face, 1, 1))
             tilt = 0.0
@@ -6432,7 +6482,10 @@ def _blob2(name):
         L.new(d, mr.inputs["Value"])
         fade = mth("SUBTRACT", 1.0, mth("MULTIPLY", far, 0.45))               # lighter toward the tip
         L.new(mth("MULTIPLY", mr.outputs["Result"], fade), b.inputs["Alpha"])
-        _try(m, "surface_render_method", "BLENDED"); m.use_backface_culling = False
+        _try(m, "surface_render_method", "BLENDED")
+        _try(m, "blend_method", "BLEND")
+        _try(m, "shadow_method", "NONE")
+        m.use_backface_culling = False
         _BLOB2 = m
     y0, y1 = -0.27, 0.27 + float(OPTS.get("art_blob_len", 0.62))
     bm = bmesh.new()
@@ -6573,18 +6626,19 @@ def _carry(ch, name="musket", side="l", h=1.3, lean=14.0, lock=-15.0, grip=0.2, 
 _VEHICLES = []
 
 
-def use_3d_world(on=True, stickman_3d=True, pbr=True, soft=0.35, outline=True):
-    """Switch on the v4 3D Stickman + detailed 3D world pipeline.
-    - stickman_3d=True makes char() build Stickman3D (real 3D head sphere, 3D bean torso, 3D capsule limbs & shoes, 3D hats,
-      plus the expressive 2D face & gags projected cleanly onto the front of the 3D head).
+def use_3d_world(on=True, stickman_3d=False, pbr=True, soft=0.35, outline=True):
+    """Switch on the v4 2D Stickman + detailed 3D world pipeline.
+    - stickman_3d=False (default): animated 2D stickmen (with Nano Banana 2D costumes & 2D game props) in full 3D worlds!
+    - stickman_3d=True: optional 3D-bodied Stickman3D.
     - pbr=True turns on Poly Haven PBR textures across brick/stone/cobble/wood/grass/dirt/plaster.
-    - outline=True keeps a subtle crisp silhouette / crease ink pass in the compositor so stickmen and 3D cars pop cleanly."""
+    - outline=True keeps a subtle crisp silhouette / crease ink pass in the compositor."""
     OPTS["v4_3d"] = bool(on)
     OPTS["stickman_3d"] = bool(stickman_3d) if on else False
     if not on:
         return
-    OPTS["v3b"] = False
-    OPTS["art2"] = False
+    has_art2 = os.path.exists(os.path.join(STORY, "cast", "meta_v3c.json"))
+    OPTS["v3b"] = bool(not stickman_3d and has_art2)
+    OPTS["art2"] = bool(not stickman_3d and has_art2)
     OPTS["art_upright"] = False
     OPTS["art_sharp"] = False
     if pbr:

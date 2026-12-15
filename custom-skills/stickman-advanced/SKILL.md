@@ -123,8 +123,11 @@ Generate the cast textures & voiceover timing:
 
 ```powershell
 PY kit/chars.py story
+PY kit/chars_art2.py story   # optional: maps cast_art2.json to 2D Nano Banana costumes in kit/art_v3b/
 PY kit/voice.py story
 ```
+
+**Nano Banana 2D Costume Pack (`kit/art_v3b/`)**: `body_driver`, `body_pilot`, `body_swat`, `body_scientist`, `body_burglar`, `body_firefighter`, `body_suit`, `body_worker`, `body_astronaut`, `body_judge`, `body_doctor`, `body_ninja` (plus original `body_*` pack).
 
 Check `story/cast/lineup.jpg` and verify `voice.py` prints `engine kokoro` with duration in range.
 
@@ -137,7 +140,7 @@ Start every v4 scene with:
 ```python
 from studio import *
 
-use_3d_world(True, stickman_3d=True, pbr=True, outline=True)
+use_3d_world(True, pbr=True, outline=True)  # stickman_3d=False (default): 2D animated stickmen in 3D worlds
 
 def W(line_i, word, n=1):
     t0, t1 = T.line(line_i)
@@ -146,9 +149,13 @@ def W(line_i, word, n=1):
     return hits[min(len(hits), n) - 1] if hits else t0
 ```
 
-### 4.1 3D Stickmen (`Stickman3D`)
+### 4.1 2D Animated Stickmen in 3D Worlds (Default) & `Stickman3D`
 
-`p = char("cabbie", at, face=1, expr="neutral")` automatically returns a `Stickman3D` when `use_3d_world(True)` is active:
+By default (`stickman_3d=False`), `char("driver", at, face=1, expr="neutral")` returns a **2D animated `Char`** with Nano Banana 2D costume bodies (`chars_art2.py`) and soft contact shadows inside the 3D world:
+- **Movement**: `p.walk(t0, t1, to)`, `p.run(t0, t1, to)`, `p.march(t0, t1)`, `p.move(t0, t1, to)`, `p.sit(t0, t1)`, `p.ride(vehicle, t0, t1)`, `p.bounce(t0, t1, amp, hz)`.
+- **Acting & 2D Game Props**: `p.expr(t, "shocked")`, `p.say(t0, t1)`, `p.gesture(t0, t1, "point")`, `p.tilt(t0, t1, deg)`, `p.turn(t, face)`, `p.gag(t0, t1, "sweat")`, and `p.hold_2d("prop_briefcase" | "prop_money_bag" | "prop_megaphone" | "prop_wrench" | "prop_trophy" | "prop_radio", side="r", size=0.38)` (from `kit/art_v3b/`).
+
+Pass `stickman_3d=True` to `use_3d_world(...)` if you specifically want `Stickman3D` meshes instead:
 - **Movement**: `p.walk(t0, t1, to, hz=1.3)`, `p.run(t0, t1, to, hz=2.4)`, `p.march(t0, t1)`, `p.move(t0, t1, to)`, `p.sit(t0, t1)`, `p.bounce(t0, t1, amp, hz)`.
 - **Acting (tie to key spoken words!)**: `p.expr(t, "shocked")`, `p.say(t0, t1)` (auto lip-syncs to `timing.json`), `p.gesture(t0, t1, "point")`, `p.tilt(t0, t1, deg)`, `p.turn(t, face)`, `p.gag(t0, t1, "sweat")`.
 - **Expressions**: `neutral`, `happy`, `grin`, `smug`, `angry`, `shocked`, `worried`, `sad`, `laugh`, `sleep`, `determined`, `whistle`, `dizzy`.
