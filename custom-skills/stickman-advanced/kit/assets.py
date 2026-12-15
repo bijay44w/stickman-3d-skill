@@ -286,6 +286,8 @@ KENNEY_STARTER = {
     "city-kit-industrial": "factories, warehouses, chimneys, tanks, cranes",
     "racing-kit":          "race cars, track curbs, barriers, grandstands, flags",
     "space-kit":           "spaceships, rovers, moon bases, dishes, rocks",
+    "pirate-kit":          "ships, boats, cannons, docks, barrels, palm trees",
+    "modular-buildings":   "modular brick/stone shops, roofs, doors, windows",
 }
 
 

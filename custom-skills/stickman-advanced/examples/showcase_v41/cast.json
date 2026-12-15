@@ -1,0 +1,6 @@
+{
+  "chars": {
+    "driver": {"outfit": "#2c3e50", "trim": "#f1c40f", "hat": "none", "hair": "spiky", "extras": ["tie"]},
+    "pilot": {"outfit": "#1b4f72", "trim": "#f39c12", "hat": "police_cap", "extras": ["epaulettes", "belt", "buttons"]}
+  }
+}

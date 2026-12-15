@@ -1,0 +1,22 @@
+{
+ "cues": [
+  {
+   "kind": "tire_screech",
+   "t": 1.8,
+   "t_end": 3.2,
+   "vol": 0.55
+  },
+  {
+   "kind": "helicopter",
+   "t": 0.0,
+   "t_end": 4.0,
+   "vol": 0.55
+  },
+  {
+   "kind": "jet_flyby",
+   "t": 5.0,
+   "t_end": 7.2,
+   "vol": 0.55
+  }
+ ]
+}

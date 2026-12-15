@@ -4887,8 +4887,17 @@ def finalize():
             _box_uv(ob.data); done.add(ob.data.name)
     for c in _CHARS: c.bake()
     for v_ in globals().get("_VEHICLES", ()): v_.bake()
+    for a_ in globals().get("_AIRCRAFT", ()): a_.bake()
+    for b_ in globals().get("_BOATS", ()): b_.bake()
     _bake_camera()
     KEYS.flush()
+    if globals().get("_SFX_CUES"):
+        try:
+            json.dump({"cues": _SFX_CUES}, open(os.path.join(STORY, "sfx.json"), "w", encoding="utf-8"), indent=1)
+        except OSError as e:
+            print("sfx.json not written:", e)
+    if globals().get("_LINT_FN"):
+        _LINT_FN()
     nd = sum(1 for e in EDIT.get("edits", []) if e["kind"] == "dissolve")
     print(f"baked {len(_CHARS)} characters and {len(_SHOTS)} shots ({nd} dissolves, pass {PASS}) in {time.time() - t0:.1f} s")
 
@@ -6773,16 +6782,68 @@ def _build_3d_torso(spec, BW, BH, name):
 
 
 def _build_3d_limb(length, radius, color="#19181d", shoe=False, hand_color="#faf8f2", name="limb3d"):
-    """3D stickman capsule limb hanging from (0,0,0) down to (0,0,-length), with a 3D shoe or 3D round mitten hand."""
-    mb = MeshBuilder(name)
-    mb.ball((0, 0, 0), radius, color, sub=2)
-    mb.cyl((0, 0, -length * 0.5), radius, length, color, seg=14)
+    """2-joint articulated 3D stickman limb: upper segment (0.. -L/2) + lower segment child at knee/elbow (0.. -L/2)
+    with a 3D shoe or 3D round mitten hand. Returns (upper_ob, lower_ob)."""
+    half = length * 0.5
+    mb_u = MeshBuilder(name + "_up")
+    mb_u.ball((0, 0, 0), radius, color, sub=2)
+    mb_u.cyl((0, 0, -half * 0.5), radius, half, color, seg=14)
+    mb_u.ball((0, 0, -half), radius * 1.04, color, sub=2)
+    up = mb_u.done(_attr_mat(rough=0.50, bump=0.02, noise=0.02), smooth=True)
+
+    mb_l = MeshBuilder(name + "_lo")
+    mb_l.cyl((0, 0, -half * 0.5), radius * 0.96, half, color, seg=14)
     if shoe:
-        # shoe points toward +X in flip space (character's facing direction on screen when camera-tracked, or forward)
-        mb.ball((0.032, -0.01, -length + 0.02), radius * 1.45, "#1f1d22", sub=2, squash=(1.75, 1.15, 0.95))
+        mb_l.ball((0.032, -0.01, -half + 0.02), radius * 1.45, "#1f1d22", sub=2, squash=(1.75, 1.15, 0.95))
     else:
-        mb.ball((0, 0, -length), radius * 1.55, hand_color, sub=2)
-    return mb.done(_attr_mat(rough=0.50, bump=0.02, noise=0.02), smooth=True)
+        mb_l.ball((0, 0, -half), radius * 1.55, hand_color, sub=2)
+    lo = mb_l.done(_attr_mat(rough=0.50, bump=0.02, noise=0.02), smooth=True)
+    lo.parent = up
+    lo.location = (0, 0, -half)
+    return up, lo
+
+
+def _build_3d_prop(kind, name="prop3d"):
+    """Built-in procedural 3D hand props for Stickman3D.hold_3d()."""
+    mb = MeshBuilder(f"{name}_{kind}")
+    if kind == "briefcase":
+        mb.box((0, 0, -0.14), (0.34, 0.10, 0.24), "#5c3a21")
+        mb.box((0, 0, -0.01), (0.12, 0.03, 0.05), "#2b1c10")
+        mb.box((0, -0.052, -0.07), (0.04, 0.01, 0.03), "#d9b04a")
+    elif kind == "phone":
+        mb.box((0, 0, -0.02), (0.07, 0.014, 0.14), "#1e272e")
+        mb.box((0, -0.008, -0.02), (0.06, 0.004, 0.12), "#3498db")
+    elif kind == "money_bag":
+        mb.ball((0, 0, -0.15), 0.14, "#c8b58b", sub=2, squash=(1.0, 0.85, 1.15))
+        mb.cyl((0, 0, -0.03), 0.04, 0.06, "#8c7a56", seg=12)
+        mb.cyl((0, 0, -0.045), 0.045, 0.02, "#27ae60", seg=12)
+    elif kind == "wrench":
+        mb.box((0, 0, -0.14), (0.03, 0.016, 0.28), "#7f8c8d")
+        mb.cyl((0, 0, -0.27), 0.045, 0.02, "#95a5a6", axis="Y", seg=12)
+    elif kind == "megaphone":
+        mb.cyl((0, -0.10, 0), 0.11, 0.24, "#e74c3c", r2=0.035, axis="Y", seg=18)
+        mb.box((0, 0, -0.07), (0.03, 0.04, 0.10), "#2c3e50")
+    elif kind == "flashlight":
+        mb.cyl((0, -0.08, 0), 0.028, 0.20, "#2c3e50", axis="Y", seg=14)
+        mb.cyl((0, -0.18, 0), 0.042, 0.05, "#f1c40f", axis="Y", seg=14)
+    elif kind == "sword":
+        mb.box((0, 0, 0.28), (0.03, 0.01, 0.56), "#bdc3c7")
+        mb.box((0, 0, 0.01), (0.14, 0.025, 0.025), "#d4af37")
+        mb.cyl((0, 0, -0.05), 0.018, 0.10, "#4a2f1b", seg=10)
+    elif kind == "coffee":
+        mb.cyl((0, 0, 0.03), 0.045, 0.11, "#ecf0f1", r2=0.036, seg=16)
+        mb.cyl((0, 0, 0.09), 0.047, 0.02, "#2c3e50", seg=16)
+    elif kind == "ticket":
+        mb.box((0, -0.03, 0.02), (0.11, 0.006, 0.16), "#f7f1e3")
+        mb.box((0, -0.034, 0.06), (0.08, 0.004, 0.02), "#c0392b")
+    elif kind == "steering_wheel":
+        for k in range(12):
+            a = k / 12 * 2 * math.pi
+            mb.box((math.cos(a) * 0.16, -0.02, math.sin(a) * 0.16), (0.035, 0.025, 0.09), "#1e2124", ry=-math.degrees(a))
+        mb.ball((0, -0.02, 0), 0.04, "#2c3e50", sub=1)
+    else:
+        return None
+    return mb.done(_attr_mat(rough=0.45, bump=0.02, noise=0.02), bevel=0.003, smooth=True)
 
 
 class Stickman3D(Char):
@@ -6823,11 +6884,11 @@ class Stickman3D(Char):
         self._leg_len = LEG
 
         limb_col = "#1a191e"
-        self.leg_l = _build_3d_limb(LEG, 0.026, limb_col, shoe=True, name=f"{name}_leg_l3d")
-        self.leg_r = _build_3d_limb(LEG, 0.026, limb_col, shoe=True, name=f"{name}_leg_r3d")
+        self.leg_l, self.shin_l = _build_3d_limb(LEG, 0.026, limb_col, shoe=True, name=f"{name}_leg_l3d")
+        self.leg_r, self.shin_r = _build_3d_limb(LEG, 0.026, limb_col, shoe=True, name=f"{name}_leg_r3d")
         self.body = _build_3d_torso(spec, BW, BH, name)
-        self.arm_l = _build_3d_limb(ARM, 0.023, limb_col, shoe=False, name=f"{name}_arm_l3d")
-        self.arm_r = _build_3d_limb(ARM, 0.023, limb_col, shoe=False, name=f"{name}_arm_r3d")
+        self.arm_l, self.forearm_l = _build_3d_limb(ARM, 0.023, limb_col, shoe=False, name=f"{name}_arm_l3d")
+        self.arm_r, self.forearm_r = _build_3d_limb(ARM, 0.023, limb_col, shoe=False, name=f"{name}_arm_r3d")
 
         # 3D round cream/white head sphere + 3D hat & hair + curved 2D face decals
         self.head = bpy.data.objects.new(f"{name}_head_rig", None); _link(self.head)
@@ -6851,7 +6912,7 @@ class Stickman3D(Char):
         for o in (self.leg_l, self.leg_r, self.body, self.arm_l, self.arm_r, self.head):
             o.parent = self.flip
 
-        self.parts = [self.leg_l, self.leg_r, self.body, self.arm_l, self.arm_r] + self._head_meshes + list(self.faces.values())
+        self.parts = [self.leg_l, self.shin_l, self.leg_r, self.shin_r, self.body, self.arm_l, self.forearm_l, self.arm_r, self.forearm_r] + self._head_meshes + list(self.faces.values())
         self.blob = None
         if shadow:
             self.blob = _blob(f"char3d_{name}", k)
@@ -6904,17 +6965,18 @@ class Stickman3D(Char):
         self.rides.append((float(t0), t1, vehicle, Vector(seat), bool(visible)))
         return self
 
-    def hold_3d(self, obj_or_name, side="r", scale=1.0, offset=(0, -0.04, 0), rot=(0, 0, 0)):
-        """Attach any 3D object or Kenney kit_model name to the character's 3D hand!"""
+    def hold_3d(self, obj_or_name, side="r", scale=1.0, offset=(0, -0.02, 0), rot=(0, 0, 0)):
+        """Attach a built-in 3D prop ('briefcase', 'phone', 'money_bag', 'wrench', 'megaphone', 'flashlight',
+        'sword', 'coffee', 'ticket', 'steering_wheel'), Kenney kit_model, or custom object to the 3D hand."""
         if isinstance(obj_or_name, str):
-            ob = kit_model(obj_or_name, (0, 0, 0), scale=scale) or prop_model(obj_or_name, (0, 0, 0), scale=scale)
+            ob = _build_3d_prop(obj_or_name, self.name) or kit_model(obj_or_name, (0, 0, 0), scale=scale) or prop_model(obj_or_name, (0, 0, 0), scale=scale)
         else:
             ob = obj_or_name
         if ob is None:
             return None
-        arm = self.arm_r if side == "r" else self.arm_l
-        ob.parent = arm
-        ob.location = Vector((offset[0], offset[1], -self._arm_len + offset[2]))
+        hand_parent = self.forearm_r if side == "r" else self.forearm_l
+        ob.parent = hand_parent
+        ob.location = Vector((offset[0], offset[1], -self._arm_len * 0.5 + offset[2]))
         ob.rotation_euler = tuple(math.radians(x) for x in rot)
         self.carried.append(ob)
         return ob
@@ -6970,37 +7032,58 @@ class Stickman3D(Char):
                 return Vector((v.x * c + dz * sn, v.y, self.hip + (-v.x * sn + dz * c)))
 
             if sitting:
-                # legs bent forward in 3D (-Y / +X)
+                # 2-joint seated pose: thighs forward, knees bent down -75 deg
                 K.vec(self.leg_l, "location", f, self.base[self.leg_l])
-                K.vec(self.leg_l, "rotation_euler", f, (math.radians(75), math.radians(12), 0))
+                K.vec(self.leg_l, "rotation_euler", f, (math.radians(80), math.radians(10), 0))
+                K.vec(self.shin_l, "rotation_euler", f, (math.radians(-78), 0, 0))
                 K.vec(self.leg_r, "location", f, self.base[self.leg_r])
-                K.vec(self.leg_r, "rotation_euler", f, (math.radians(75), math.radians(-12), 0))
+                K.vec(self.leg_r, "rotation_euler", f, (math.radians(80), math.radians(-10), 0))
+                K.vec(self.shin_r, "rotation_euler", f, (math.radians(-78), 0, 0))
             else:
-                # 3D stride: swing both along screen plane (Y axis) and slight 3D depth (X axis) so any camera angle looks alive
+                # 2-joint stride: thigh swings + knee bends smoothly on back-swing
+                kl = max(0.0, -sw * 0.85) + (12.0 if walking else 0.0)
+                kr = max(0.0, sw * 0.85) + (12.0 if walking else 0.0)
                 K.vec(self.leg_l, "location", f, self.base[self.leg_l])
                 K.vec(self.leg_l, "rotation_euler", f, (math.radians(sw * 0.35), math.radians(sw), 0))
+                K.vec(self.shin_l, "rotation_euler", f, (math.radians(-kl * 0.35), math.radians(-kl * 0.55), 0))
                 K.vec(self.leg_r, "location", f, self.base[self.leg_r])
                 K.vec(self.leg_r, "rotation_euler", f, (math.radians(-sw * 0.35), math.radians(-sw), 0))
+                K.vec(self.shin_r, "rotation_euler", f, (math.radians(-kr * 0.35), math.radians(kr * 0.55), 0))
 
             K.vec(self.body, "location", f, around_hip(self.base[self.body]))
             K.vec(self.body, "rotation_euler", f, (0, rot, math.radians(sway * 1.1)))
 
             aL, aR = self._arms(t, idle)
             fwdL = fwdR = 0.0
+            ebL = ebR = 14.0
+            active_g = next((kind for (g0, g1, kind) in self.gestures if g0 - 0.2 <= t <= g1 + 0.2), None)
             if riding is not None:
-                aL, aR = 45, 45
-                fwdL, fwdR = 35, 35
-            elif walking and not any(g0 - 0.2 <= t <= g1 + 0.2 for (g0, g1, _) in self.gestures):
+                aL, aR = 32, 32
+                fwdL, fwdR = 45, 45
+                ebL = ebR = 52.0
+            elif active_g in ("facepalm", "scratch", "salute"):
+                ebR = 95.0
+            elif active_g == "hips":
+                ebL = ebR = 85.0
+            elif active_g == "hold":
+                ebL = ebR = 65.0
+            elif active_g == "point":
+                ebR = 6.0
+            elif walking and not active_g:
                 aL, aR = 14 + 26 * math.sin(ph), 14 - 26 * math.sin(ph)
                 fwdL, fwdR = -12 * math.sin(ph), 12 * math.sin(ph)
+                ebL = 22.0 + 18.0 * max(0.0, math.sin(ph))
+                ebR = 22.0 + 18.0 * max(0.0, -math.sin(ph))
             lk_ = getattr(self, "arm_lock", None)
             if lk_:
                 if "l" in lk_: aL = lk_["l"]
                 if "r" in lk_: aR = lk_["r"]
             K.vec(self.arm_l, "location", f, around_hip(self.base[self.arm_l]))
             K.vec(self.arm_l, "rotation_euler", f, (math.radians(fwdL), math.radians(aL) + rot, 0))
+            K.vec(self.forearm_l, "rotation_euler", f, (math.radians(ebL), 0, 0))
             K.vec(self.arm_r, "location", f, around_hip(self.base[self.arm_r]))
             K.vec(self.arm_r, "rotation_euler", f, (math.radians(fwdR), -math.radians(aR) + rot, 0))
+            K.vec(self.forearm_r, "rotation_euler", f, (math.radians(ebR), 0, 0))
 
             hb = self.base[self.head].copy(); hb.z += 0.006 * math.sin(t * 2.2 + self.seed + 1)
             hrot = rot + math.radians(2.8 * math.sin(t * 1.3 + self.seed))
@@ -7028,7 +7111,7 @@ class Stickman3D(Char):
             for key, ob in self.faces.items():
                 K.const(ob, "hide_render", 1, key != (self._at(self.exprs, 0, "neutral"), 0))
 
-        body_objs = [self.leg_l, self.leg_r, self.body, self.arm_l, self.arm_r] + self._head_meshes + list(self.carried)
+        body_objs = [self.leg_l, self.shin_l, self.leg_r, self.shin_r, self.body, self.arm_l, self.forearm_l, self.arm_r, self.forearm_r] + self._head_meshes + list(self.carried)
         if self.blob:
             body_objs.append(self.blob)
         if self.vis or self.rides:
@@ -7070,9 +7153,13 @@ class Vehicle:
         self.wheel_r = 0.34
         self.body_meshes = []
 
-        mdl = kit_model(f"{pack}/{kind}" if "/" not in kind else kind, (0, 0, 0), rot=0.0, length=length)
-        if mdl is None and os.path.exists(kind):
-            mdl = load_glb(kind, (0, 0, 0), rot=0.0, length=length)
+        mdl = None
+        if kind in ("supercar", "muscle", "bus", "pickup", "taxi_pro", "police_pro", "sedan_pro"):
+            self.wheels, self.body_meshes, self.wheel_r = _build_pro_car(kind, color, length, self.rig)
+        else:
+            mdl = kit_model(f"{pack}/{kind}" if "/" not in kind else kind, (0, 0, 0), rot=0.0, length=length)
+            if mdl is None and os.path.exists(kind):
+                mdl = load_glb(kind, (0, 0, 0), rot=0.0, length=length)
         if mdl is not None:
             mdl.parent = self.rig
             mdl.location = (0, 0, 0)
@@ -7367,3 +7454,505 @@ def city_block(start, n=6, facing=0.0, spacing=0.6, kind="commercial", height_ra
             out.append(ho)
             cursor = cursor + along * (8.0 + spacing)
     return group(out, f"city_block_{kind}")
+
+
+
+# ------------------------------------------------------------------ v4.1: Pro Vehicles, Aircraft, Boats, Physics, Location Presets, SFX & Linter
+
+_AIRCRAFT, _BOATS, _SFX_CUES = [], [], []
+
+
+def _build_pro_car(kind, color, length, rig):
+    """High-detail multi-part procedural 3D vehicles with real transparent glass windshields (so Stickman3D drivers
+    are visible inside!), chrome wheel rims, side mirrors, bumpers, spoilers, and emergency lightbars."""
+    L = float(length)
+    s = L / 4.4
+    col = color or {
+        "supercar": "#e84118", "muscle": "#0097e6", "bus": "#fbc531",
+        "pickup": "#2f3640", "taxi_pro": "#f5b014", "police_pro": "#1e272e", "sedan_pro": "#dcdde1",
+    }.get(kind, "#e84118")
+    is_bus = kind == "bus"
+    is_super = kind == "supercar"
+    is_pick = kind == "pickup"
+    w = (2.25 if is_bus else 1.92) * s
+    h_low = (0.85 if is_bus else 0.44 if is_super else 0.56) * s
+    z_base = 0.24 * s
+
+    mb_body = MeshBuilder(f"pro_{kind}_body")
+    # Lower sculpted chassis
+    mb_body.box((0, 0, z_base + h_low * 0.5), (w, L * 0.96, h_low), col)
+    # Front/rear bumpers & dark grille
+    mb_body.box((0, -L * 0.49, z_base + 0.14 * s), (w * 0.98, 0.14 * s, 0.24 * s), "#1e2124")
+    mb_body.box((0, L * 0.49, z_base + 0.14 * s), (w * 0.98, 0.14 * s, 0.24 * s), "#1e2124")
+    mb_body.box((0, -L * 0.495, z_base + 0.30 * s), (w * 0.54, 0.06 * s, 0.18 * s), "#111315")
+    # Side mirrors
+    for sx in (-1, 1):
+        mb_body.box((sx * (w * 0.54), -L * 0.14, z_base + h_low + 0.06 * s), (0.18 * s, 0.10 * s, 0.08 * s), col)
+
+    # Cabin pillars & roof (leaves open window cutouts so transparent glass reveals the 3D stickman driver!)
+    cab_y = 0.0 if is_bus else (0.18 * L if not is_pick else -0.05 * L)
+    cab_L = L * (0.90 if is_bus else 0.36 if is_pick else 0.48)
+    cab_h = (1.65 if is_bus else 0.68 if is_super else 0.72) * s
+    roof_z = z_base + h_low + cab_h
+    mb_body.box((0, cab_y, roof_z), (w * 0.84, cab_L * 0.86, 0.08 * s), "#f5f6fa" if kind == "police_pro" else col)
+    # 4 slim corner pillars
+    for sx in (-w * 0.40, w * 0.40):
+        for sy in (cab_y - cab_L * 0.40, cab_y + cab_L * 0.40):
+            mb_body.cyl((sx, sy, z_base + h_low + cab_h * 0.5), 0.042 * s, cab_h, "#1a1c20", seg=8)
+
+    if kind == "police_pro":
+        # White police doors
+        mb_body.box((0, 0.05 * s, z_base + h_low * 0.52), (w + 0.02 * s, cab_L * 0.95, h_low * 0.85), "#f5f6fa")
+        mb_body.box((-w * 0.22, cab_y, roof_z + 0.09 * s), (w * 0.32, 0.24 * s, 0.11 * s), "#e84118")
+        mb_body.box((w * 0.22, cab_y, roof_z + 0.09 * s), (w * 0.32, 0.24 * s, 0.11 * s), "#0097e6")
+    elif kind == "taxi_pro":
+        mb_body.box((0, cab_y, roof_z + 0.11 * s), (0.58 * s, 0.24 * s, 0.16 * s), "#fff6d6")
+    elif is_super:
+        # Rear racing wing
+        for sx in (-w * 0.34, w * 0.34):
+            mb_body.box((sx, L * 0.42, z_base + h_low + 0.16 * s), (0.06 * s, 0.14 * s, 0.30 * s), "#1e2124")
+        mb_body.box((0, L * 0.44, z_base + h_low + 0.31 * s), (w * 0.96, 0.28 * s, 0.06 * s), "#1e2124")
+    elif is_pick:
+        # Open truck bed walls
+        for sx in (-w * 0.46, w * 0.46):
+            mb_body.box((sx, L * 0.24, z_base + h_low + 0.18 * s), (0.08 * s, L * 0.42, 0.36 * s), col)
+        mb_body.box((0, L * 0.45, z_base + h_low + 0.18 * s), (w * 0.94, 0.08 * s, 0.36 * s), col)
+
+    body_ob = mb_body.done(_attr_mat(rough=0.24, bump=0.01, noise=0.01), bevel=0.035 * s, smooth=True)
+    body_ob.parent = rig
+
+    # Real transparent 3D glass windshield & side glass
+    glass_mat = M("#a8d8ea", "glass", rough=0.04, alpha=0.35, key="pro_car_glass")
+    glass_ob = box((w * 0.80, cab_L * 0.88, cab_h * 0.88), (0, cab_y, z_base + h_low + cab_h * 0.04), glass_mat, bevel=0.02 * s, name=f"pro_{kind}_glass")
+    glass_ob.parent = rig
+
+    # Interior dashboard + steering wheel
+    dash_ob = box((w * 0.72, 0.30 * s, 0.24 * s), (0, cab_y - cab_L * 0.26, z_base + h_low), M("#1e2124", "paint", rough=0.7), bevel=0.01, name=f"pro_{kind}_dash")
+    dash_ob.parent = rig
+
+    # 4 detailed wheels (rubber tire + metallic chrome rim)
+    wr = (0.44 if is_bus else 0.38 if is_pick else 0.34) * s
+    ww = (0.28 if is_super else 0.24) * s
+    wx_off = w * 0.47
+    wy_f, wy_b = -L * 0.31, L * 0.31
+    wheels = []
+    for wx in (-wx_off, wx_off):
+        for wy, is_f in ((wy_f, True), (wy_b, False)):
+            wmb = MeshBuilder(f"pro_{kind}_wheel")
+            wmb.cyl((0, 0, 0), wr, ww, "#191b1f", axis="X", seg=24)
+            wmb.cyl((0, 0, 0), wr * 0.62, ww + 0.02 * s, "#bdc3c7", axis="X", seg=16)
+            wmb.cyl((0, 0, 0), wr * 0.22, ww + 0.04 * s, "#2f3640", axis="X", seg=12)
+            wob = wmb.done(_attr_mat(rough=0.42, bump=0.0, noise=0.0), bevel=0.0, smooth=True)
+            wob.parent = rig
+            wob.location = (wx, wy, wr)
+            wheels.append((wob, is_f, wr))
+
+    return wheels, [body_ob, glass_ob, dash_ob], wr
+
+
+def tire_smoke(veh, t0, t1, n=16, size=0.45, color="#e8eaed"):
+    """Animated 3D tire-smoke puffs spawned along a drifting/braking vehicle's rear wheels."""
+    rr = rnd(int(t0 * 100) + 17)
+    out = []
+    mat = M(color, "paint", rough=0.95, alpha=0.55, key=f"tsmoke|{color}")
+    for i in range(n):
+        ts = t0 + (t1 - t0) * i / max(1, n)
+        p, yaw = veh.pose_at(ts)
+        rm = Matrix.Rotation(math.radians(yaw), 3, "Z")
+        rear = p + rm @ Vector((-1.4, rr.uniform(-0.6, 0.6), 0.25))
+        ob = ball(size * rr.uniform(0.7, 1.3), rear, mat, seg=12, name=f"tire_smoke_{i}")
+        KEYS.const(ob, "hide_render", 1, True)
+        f0 = max(1, fr(ts))
+        f1 = min(bpy.context.scene.frame_end + 1, f0 + int(FPS * 0.75))
+        KEYS.const(ob, "hide_render", f0, False)
+        KEYS.const(ob, "hide_render", f1, True)
+        for f in range(f0, f1 + 1):
+            u = (f - f0) / max(1, f1 - f0)
+            sc_ = 0.4 + 1.4 * u
+            KEYS.vec(ob, "scale", f, (sc_, sc_, sc_ * 0.8))
+            KEYS.vec(ob, "location", f, rear + Vector((0, 0, u * 0.9)))
+        out.append(ob)
+    return out
+
+
+class Aircraft:
+    """3D Airplane or Helicopter with spinning propellers/rotors, transparent glass cockpit, strobe lights,
+    and smooth banking `fly_path(t0, t1, points)`. Supports `Cam(..., at=plane)`, `.follow()`, and `stickman.ride()`."""
+
+    def __init__(self, kind="propeller", at=(0, 0, 12), yaw=0.0, length=8.5, color="#ecf0f1", accent="#c0392b"):
+        self.kind = kind
+        self.pos0 = Vector(at)
+        self.yaw0 = float(yaw)
+        self.head_z = 1.2
+        self.k = 1.0
+        self.root = bpy.data.objects.new(f"air_{kind}", None); _link(self.root)
+        self.root.location = self.pos0
+        self.rig = bpy.data.objects.new(f"air_rig_{kind}", None); _link(self.rig)
+        self.rig.parent = self.root
+        self.rotors = []
+        s = length / 8.5
+
+        mb = MeshBuilder(f"air_{kind}_body")
+        if kind == "helicopter":
+            mb.ball((0, 0, 1.1 * s), 1.35 * s, color, sub=3, squash=(1.8, 0.85, 0.92))
+            mb.box((-3.2 * s, 0, 1.25 * s), (4.2 * s, 0.26 * s, 0.34 * s), accent)
+            mb.box((-5.2 * s, 0, 1.65 * s), (0.55 * s, 0.14 * s, 1.05 * s), accent)
+            for sy in (-0.85 * s, 0.85 * s):
+                mb.cyl((0.2 * s, sy, 0.12 * s), 0.06 * s, 3.2 * s, "#2c3e50", axis="X", seg=10)
+            bod = mb.done(_attr_mat(rough=0.28), bevel=0.02 * s, smooth=True)
+            bod.parent = self.rig
+            glass = ball(1.05 * s, (0.85 * s, 0, 1.22 * s), M("#9be0f5", "glass", rough=0.05, alpha=0.38), squash=(1.0, 0.78, 0.78), name="heli_glass")
+            glass.parent = self.rig
+            # Main rotor + tail rotor
+            rmb = MeshBuilder("heli_main_rotor")
+            rmb.cyl((0, 0, 0), 0.18 * s, 0.35 * s, "#1e2124", seg=12)
+            rmb.box((0, 0, 0.12 * s), (7.6 * s, 0.24 * s, 0.04 * s), "#1e2124")
+            rmb.box((0, 0, 0.12 * s), (0.24 * s, 7.6 * s, 0.04 * s), "#1e2124")
+            mr = rmb.done(_attr_mat(rough=0.4), smooth=True)
+            mr.parent = self.rig; mr.location = (0, 0, 2.35 * s)
+            self.rotors.append((mr, 2, 26.0))
+        else:
+            # Airliner / Propeller / Fighter Jet (nose along +X)
+            mb.ball((0, 0, 1.1 * s), 0.85 * s, color, sub=3, squash=(4.8, 0.85, 0.85))
+            # Wings
+            sweep = -18 if kind in ("airliner", "jet") else -4
+            mb.box((-0.2 * s, 0, 0.95 * s), (1.7 * s, 9.2 * s, 0.14 * s), color, rz=sweep)
+            mb.box((-3.5 * s, 0, 1.15 * s), (0.9 * s, 3.2 * s, 0.10 * s), accent)
+            mb.box((-3.6 * s, 0, 1.95 * s), (1.1 * s, 0.12 * s, 1.7 * s), accent)
+            if kind == "airliner":
+                for sy in (-2.0 * s, 2.0 * s):
+                    mb.cyl((0.2 * s, sy, 0.58 * s), 0.34 * s, 1.5 * s, "#2f3640", axis="X", seg=16)
+            bod = mb.done(_attr_mat(rough=0.25), bevel=0.02 * s, smooth=True)
+            bod.parent = self.rig
+            glass = ball(0.65 * s, (2.4 * s, 0, 1.48 * s), M("#9be0f5", "glass", rough=0.05, alpha=0.38), squash=(1.6, 0.72, 0.55), name="air_cockpit")
+            glass.parent = self.rig
+            if kind == "propeller":
+                pmb = MeshBuilder("prop_blades")
+                pmb.box((0, 0, 0), (0.06 * s, 2.2 * s, 0.16 * s), "#1e2124")
+                pmb.box((0, 0, 0), (0.06 * s, 0.16 * s, 2.2 * s), "#1e2124")
+                pr = pmb.done(_attr_mat(rough=0.35), smooth=True)
+                pr.parent = self.rig; pr.location = (4.15 * s, 0, 1.1 * s)
+                self.rotors.append((pr, 0, 32.0))
+
+        self.segments = []
+        _AIRCRAFT.append(self)
+
+    def fly_path(self, t0, t1, points, kind="inout"):
+        pts = [Vector(p) for p in points]
+        self.segments.append((float(t0), float(t1), pts, kind))
+        return self
+
+    def pose_at(self, t):
+        cur_p = self.pos0.copy(); cur_yaw = self.yaw0
+        for (t0, t1, pts, kind) in sorted(self.segments, key=lambda x: x[0]):
+            full = [cur_p] + pts
+            if t < t0: break
+            if t >= t1:
+                p_end = full[-1]; d = p_end - Vehicle._catmull(full, 0.96)
+                if d.length > 1e-4: cur_yaw = math.degrees(math.atan2(d.y, d.x))
+                cur_p = p_end.copy(); continue
+            u = ease((t - t0) / max(1e-3, t1 - t0), kind)
+            p = Vehicle._catmull(full, u)
+            d = Vehicle._catmull(full, min(1.0, u + 0.02)) - Vehicle._catmull(full, max(0.0, u - 0.02))
+            if d.length > 1e-4: cur_yaw = math.degrees(math.atan2(d.y, d.x))
+            return p, cur_yaw
+        return cur_p, cur_yaw
+
+    def _pos(self, t):
+        p, _ = self.pose_at(t)
+        return p, False, (1.0, 0.0)
+
+    def bake(self):
+        K = KEYS
+        end = bpy.context.scene.frame_end
+        prev_p, prev_yaw = self.pose_at(0.0)
+        for f in range(1, end + 2):
+            t = (f - 1) / FPS
+            p, yaw = self.pose_at(t)
+            dyaw = ((yaw - prev_yaw + 180) % 360) - 180
+            bank = max(-38.0, min(38.0, -dyaw * FPS * 0.45))
+            pitch = max(-25.0, min(25.0, -(p.z - prev_p.z) * FPS * 1.4))
+            K.vec(self.root, "location", f, p)
+            K.vec(self.root, "rotation_euler", f, (math.radians(bank), math.radians(pitch), math.radians(yaw)))
+            for (rob, axis, rps) in self.rotors:
+                rot = [0.0, 0.0, 0.0]; rot[axis] = t * rps * 2 * math.pi
+                K.vec(rob, "rotation_euler", f, rot)
+            prev_p, prev_yaw = p, yaw
+
+
+def aircraft(kind="propeller", at=(0, 0, 12), yaw=0.0, length=8.5, color="#ecf0f1", accent="#c0392b"):
+    """Create a 3D airplane or helicopter ('propeller', 'airliner', 'jet', 'helicopter') with spinning rotors."""
+    return Aircraft(kind=kind, at=at, yaw=yaw, length=length, color=color, accent=accent)
+
+
+class Boat:
+    """3D Speedboat, Cargo Ship, or Kenney pirate-kit Ship with wave bobbing & smooth `sail_path`."""
+
+    def __init__(self, kind="speedboat", at=(0, 0, 0), yaw=0.0, length=6.5, color="#ecf0f1", accent="#e74c3c"):
+        self.kind = kind; self.pos0 = Vector(at); self.yaw0 = float(yaw); self.head_z = 1.4; self.k = 1.0
+        self.root = bpy.data.objects.new(f"boat_{kind}", None); _link(self.root)
+        self.root.location = self.pos0
+        mdl = None
+        if kind in ("ship_large", "ship_medium", "ship_small", "boat-row-large", "boat-row-small"):
+            mdl = kit_model(f"pirate-kit/{kind}", (0, 0, 0), rot=90.0, length=length)
+        if mdl is not None:
+            mdl.parent = self.root
+        else:
+            s = length / 6.5
+            mb = MeshBuilder(f"boat_{kind}_hull")
+            mb.ball((0, 0, 0.4 * s), 1.1 * s, color, sub=2, squash=(2.9, 0.95, 0.55))
+            mb.box((-0.3 * s, 0, 1.05 * s), (2.2 * s, 1.5 * s, 0.6 * s), accent)
+            bod = mb.done(_attr_mat(rough=0.3), bevel=0.03 * s, smooth=True)
+            bod.parent = self.root
+            glass = box((1.4 * s, 1.35 * s, 0.5 * s), (0.4 * s, 0, 1.05 * s), M("#a8d8ea", "glass", rough=0.05, alpha=0.35), name="boat_glass")
+            glass.parent = self.root
+        self.segments = []
+        _BOATS.append(self)
+
+    def sail_path(self, t0, t1, points, kind="inout"):
+        self.segments.append((float(t0), float(t1), [Vector(p) for p in points], kind))
+        return self
+
+    def pose_at(self, t):
+        cur_p = self.pos0.copy(); cur_yaw = self.yaw0
+        for (t0, t1, pts, kind) in sorted(self.segments, key=lambda x: x[0]):
+            full = [cur_p] + pts
+            if t < t0: break
+            if t >= t1:
+                p_end = full[-1]; d = p_end - Vehicle._catmull(full, 0.96)
+                if d.length > 1e-4: cur_yaw = math.degrees(math.atan2(d.y, d.x))
+                cur_p = p_end.copy(); continue
+            u = ease((t - t0) / max(1e-3, t1 - t0), kind)
+            p = Vehicle._catmull(full, u)
+            d = Vehicle._catmull(full, min(1.0, u + 0.02)) - Vehicle._catmull(full, max(0.0, u - 0.02))
+            if d.length > 1e-4: cur_yaw = math.degrees(math.atan2(d.y, d.x))
+            return p, cur_yaw
+        return cur_p, cur_yaw
+
+    def _pos(self, t):
+        p, _ = self.pose_at(t)
+        return p, False, (1.0, 0.0)
+
+    def bake(self):
+        K = KEYS
+        end = bpy.context.scene.frame_end
+        for f in range(1, end + 2):
+            t = (f - 1) / FPS
+            p, yaw = self.pose_at(t)
+            bob = 0.08 * math.sin(t * 2.4)
+            roll = 3.2 * math.sin(t * 1.9 + 0.7)
+            pitch = 2.0 * math.cos(t * 2.2)
+            K.vec(self.root, "location", f, p + Vector((0, 0, bob)))
+            K.vec(self.root, "rotation_euler", f, (math.radians(roll), math.radians(pitch), math.radians(yaw)))
+
+
+def boat(kind="speedboat", at=(0, 0, 0), yaw=0.0, length=6.5, color="#ecf0f1", accent="#e74c3c"):
+    """Create a 3D boat or ship ('speedboat', 'ship_large', 'ship_medium', 'ship_small') that bobs and sails."""
+    return Boat(kind=kind, at=at, yaw=yaw, length=length, color=color, accent=accent)
+
+
+def crash_sim(objs, t_start=0.0, impulse=(6.0, 0.0, 4.0), ground_z=0.0):
+    """Animate real ballistic 3D debris/crate scattering from `t_start` with gravity & spin (fast & deterministic)."""
+    rr = rnd(int(t_start * 100) + 99)
+    end = bpy.context.scene.frame_end
+    f0 = max(1, fr(t_start))
+    for i, ob in enumerate(objs):
+        p0 = ob.location.copy()
+        r0 = Vector(ob.rotation_euler)
+        vx = impulse[0] * rr.uniform(0.6, 1.4) + rr.uniform(-2.0, 2.0)
+        vy = impulse[1] * rr.uniform(0.6, 1.4) + rr.uniform(-2.5, 2.5)
+        vz = impulse[2] * rr.uniform(0.7, 1.3)
+        wx, wy, wz = rr.uniform(-7, 7), rr.uniform(-7, 7), rr.uniform(-7, 7)
+        K = KEYS
+        K.vec(ob, "location", 1, p0); K.vec(ob, "rotation_euler", 1, r0)
+        K.vec(ob, "location", f0, p0); K.vec(ob, "rotation_euler", f0, r0)
+        for f in range(f0 + 1, end + 2):
+            dt = (f - f0) / FPS
+            pz = p0.z + vz * dt - 0.5 * 9.81 * dt * dt
+            if pz <= ground_z + 0.15:
+                pz = ground_z + 0.15
+                vx *= 0.88; vy *= 0.88
+            K.vec(ob, "location", f, (p0.x + vx * dt, p0.y + vy * dt, pz))
+            K.vec(ob, "rotation_euler", f, (r0.x + wx * dt, r0.y + wy * dt, r0.z + wz * dt))
+
+
+# ------------------------------------------------------------------ One-Line 3D Location Presets
+
+def set_downtown(center=(0, 0, 0), seed=11):
+    """One-line modern 3D city avenue with 4-lane road, crosswalks, skyscrapers, traffic lights, trees & parked cars."""
+    C = Vector(center)
+    terrain(C, size=(240, 240), color="#4e7a3a", kind="grass", hills=0.2, seed=seed)
+    mountains(C, n=14, dist=(130, 190), h=(18, 42), color="#6e8098", seed=seed)
+    clouds(C, n=12, radius=110, height=(28, 48), seed=seed)
+    skyline(C, n=32, dist=(85, 135), color="#7f8fa6", spire=0.15, seed=seed)
+    asphalt_road(C + V(-75, 0, 0), C + V(75, 0, 0), w=11.0, lanes=4, sidewalk=3.0, streetlights=True, gap=16.0)
+    asphalt_road(C + V(0, -55, 0), C + V(0, 55, 0), w=8.5, lanes=2, sidewalk=2.5, streetlights=False)
+    crosswalk(C + V(-8.5, 0, 0), rot=0, w=10.2, length=3.0)
+    crosswalk(C + V(8.5, 0, 0), rot=0, w=10.2, length=3.0)
+    city_block(C + V(-55, 16.5, 0), n=8, facing=-90, spacing=1.6, kind="commercial", height_range=(13, 28), seed=seed)
+    city_block(C + V(55, -16.5, 0), n=8, facing=90, spacing=1.6, kind="commercial", height_range=(13, 26), seed=seed + 1)
+    for tx in (-28, -15, 15, 28):
+        for sy in (-7.6, 7.6):
+            tree(C + V(tx, sy, 0.14), kind="round", h=4.5, seed=abs(tx) + seed)
+            bench(C + V(tx + 3.2, sy * 1.02, 0.14), rot=0 if sy > 0 else 180)
+    for cx, cy, rt in ((-7.2, 6.8, -90), (7.2, -6.8, 90), (-7.2, -6.8, 0), (7.2, 6.8, 180)):
+        kit_model("city-kit-roads/traffic-light", C + V(cx, cy, 0.14), rot=rt, height=4.4)
+    return {"center": C, "road_y": C.y, "sidewalk_s": C + V(0, -6.5, 0.14), "sidewalk_n": C + V(0, 6.5, 0.14)}
+
+
+def set_airport(center=(0, 0, 0), seed=21):
+    """One-line 3D airport runway, painted threshold stripes, edge lights, control tower, hangar & parked airliner."""
+    C = Vector(center)
+    terrain(C, size=(280, 280), color="#567d46", kind="grass", hills=0.15, seed=seed)
+    mountains(C, n=14, dist=(150, 210), h=(20, 48), color="#748b9c", seed=seed)
+    clouds(C, n=14, radius=120, height=(30, 52), seed=seed)
+    # Runway asphalt
+    box((160, 22, 0.12), C - V(0, 0, 0.06), M("#2c2f33", "paint", rough=0.84), bevel=0.02, name="runway")
+    mb = MeshBuilder("runway_marks")
+    for x in range(-70, 72, 9):
+        mb.box((x, 0, 0.015), (4.5, 0.4, 0.01), "#f5f6fa")
+    for sy in (-10.4, 10.4):
+        mb.box((0, sy, 0.015), (156, 0.35, 0.01), "#f5f6fa")
+    mb.done(_attr_mat(rough=0.6), at=C)
+    # Glowing runway edge lights
+    for x in range(-70, 75, 14):
+        for sy in (-11.2, 11.2):
+            ball(0.16, C + V(x, sy, 0.14), M("#ffeaa7", "glow", emit=4.5), name="rwy_light")
+    # Control tower + Hangar
+    box((5.5, 5.5, 16.0), C + V(-18, 24, 0), M("#dfe6e9", "stone"), bevel=0.05, name="atc_shaft")
+    box((7.2, 7.2, 3.0), C + V(-18, 24, 16), M("#2d3436", "metal"), bevel=0.05, name="atc_cab")
+    box((24, 18, 9.5), C + V(18, 26, 0), M("#7f8c8d", "metal"), bevel=0.08, name="hangar")
+    return {"center": C, "runway_y": C.y, "tower": C + V(-18, 24, 0), "hangar": C + V(18, 26, 0)}
+
+
+def set_highway_bridge(center=(0, 0, 0), seed=31):
+    """One-line 3D highway bridge spanning a wide river with concrete piers, guardrails & canyon hills."""
+    C = Vector(center)
+    water(C + V(0, 0, -6.0), size=(240, 200), color="#1f618d")
+    canyon_wall(C + V(-90, 45, -6), C + V(90, 45, -6), h=26, seed=seed, side=-1)
+    clouds(C, n=12, radius=110, height=(28, 46), seed=seed)
+    asphalt_road(C + V(-90, 0, 0), C + V(90, 0, 0), w=11.0, lanes=4, sidewalk=1.4, streetlights=True, gap=18.0, z=0.0)
+    for x in (-42, -14, 14, 42):
+        box((2.4, 9.5, 8.5), C + V(x, 0, -8.5), M("#95a5a6", "stone"), bevel=0.05, name="bridge_pier")
+    for sy in (-6.7, 6.7):
+        box((180, 0.25, 0.9), C + V(0, sy, 0.05), M("#bdc3c7", "metal"), bevel=0.02, name="bridge_rail")
+    return {"center": C, "road_y": C.y, "water_z": -6.0}
+
+
+def set_harbor(center=(0, 0, 0), seed=41):
+    """One-line 3D harbor dock, shipping containers, warehouses, water, and anchored ships."""
+    C = Vector(center)
+    water(C + V(0, 26, -0.8), size=(220, 120), color="#1b4f72")
+    box((160, 32, 1.4), C + V(0, -16, -1.4), M("#8395a7", "stone"), bevel=0.04, name="quay")
+    city_block(C + V(-45, -24, 0), n=5, facing=90, spacing=2.0, kind="industrial", height_range=(8, 14), seed=seed)
+    for cx, cy, col in ((-12, -8, "#c0392b"), (-5, -8, "#2980b9"), (-12, -8, "#27ae60")):
+        kit_model("city-kit-industrial/shipping-container-a", C + V(cx, cy, 0), height=2.6)
+    clouds(C, n=10, radius=100, height=(24, 42), seed=seed)
+    return {"center": C, "dock_edge_y": C.y, "water_z": -0.8}
+
+
+def set_bank_vault(center=(0, 0, 0), seed=51):
+    """One-line 3D marble bank lobby + open steel vault room with columns, desks, strongbox & chandelier."""
+    C = Vector(center)
+    tile_floor(C, size=(16, 14), tile=0.8, a="#e8e2d5", b="#c7bfb0")
+    beam_ceiling(C, size=(16, 14), z=4.6)
+    masonry(C + V(-8, 7, 0), C + V(8, 7, 0), h=4.6, color="#d5cbb8", seed=seed)
+    plaster(C + V(-8, -7, 0), C + V(-8, 7, 0), h=4.6, color="#d8cfc0")
+    plaster(C + V(8, 7, 0), C + V(8, -7, 0), h=4.6, color="#d8cfc0")
+    for x in (-5.5, 5.5):
+        column(C + V(x, 3.5, 0), h=4.6)
+    chandelier(C + V(0, 0, 4.6), r=0.85, energy=220)
+    sb = strongbox(C + V(0, 4.2, 0), rot=0, s=1.4)
+    table(C + V(-3.5, -1.5, 0), color="#5c3a21")
+    return {"center": C, "strongbox": sb, "desk": C + V(-3.5, -1.5, 0)}
+
+
+def set_prison(center=(0, 0, 0), seed=61):
+    """One-line 3D stone prison cellblock with iron bars, bunk bed, dim overhead bulb & corridor."""
+    C = Vector(center)
+    tile_floor(C, size=(10, 10), tile=0.7, a="#57606f", b="#4b5362")
+    beam_ceiling(C, size=(10, 10), z=3.6, color="#2f3542", plaster_col="#747d8c")
+    masonry(C + V(-5, 5, 0), C + V(5, 5, 0), h=3.6, color="#7f8c8d", seed=seed)
+    masonry(C + V(-5, -5, 0), C + V(-5, 5, 0), h=3.6, color="#7f8c8d", seed=seed + 1)
+    for bx in range(-4, 5):
+        cyl(0.035, 3.6, C + V(bx * 0.55, 1.5, 0), M("#2c3e50", "metal"), seg=10)
+    light("POINT", C + V(0, 0, 3.1), energy=140, color=(1.0, 0.9, 0.72), reach=12, name="cell_bulb")
+    kit_model("furniture-kit/bedSingle", C + V(-2.5, 3.4, 0), height=0.9)
+    return {"center": C, "bars_y": C.y + 1.5, "cell": C + V(0, 3.2, 0)}
+
+
+def set_courtroom(center=(0, 0, 0), seed=71):
+    """One-line 3D oak-panelled courtroom with judge bench, witness stand, spectator benches & chandelier."""
+    C = Vector(center)
+    tile_floor(C, size=(16, 14), tile=0.8, a="#7a5638", b="#68472c")
+    beam_ceiling(C, size=(16, 14), z=4.8)
+    plaster(C + V(-8, 7, 0), C + V(8, 7, 0), h=4.8, color="#dfd3be")
+    panelling(C + V(-8, 7, 0), C + V(8, 7, 0), h=1.8)
+    box((5.2, 1.6, 1.25), C + V(0, 4.5, 0), M("#5c3a21", "wood"), bevel=0.04, name="judge_bench")
+    chair(C + V(0, 5.5, 0), rot=180)
+    for y in (-1.5, -3.4):
+        for sx in (-3.2, 3.2):
+            bench(C + V(sx, y, 0), rot=180)
+    chandelier(C + V(0, 0.5, 4.8), r=0.85, energy=240)
+    return {"center": C, "judge": C + V(0, 5.5, 0), "witness": C + V(-3.2, 3.0, 0)}
+
+
+def set_lab(center=(0, 0, 0), seed=81):
+    """One-line 3D modern science/tech laboratory with clean white floors, glass screens, tables & glowing monitors."""
+    C = Vector(center)
+    tile_floor(C, size=(14, 12), tile=0.8, a="#f1f2f6", b="#dfe4ea")
+    beam_ceiling(C, size=(14, 12), z=4.0, color="#ced6e0", plaster_col="#ffffff")
+    plaster(C + V(-7, 6, 0), C + V(7, 6, 0), h=4.0, color="#ecf0f1")
+    table(C + V(0, 2.5, 0), w=3.2, d=1.1, color="#bdc3c7")
+    box((1.4, 0.12, 0.85), C + V(0, 2.7, 0.85), M("#00a8ff", "glow", emit=2.8), bevel=0.02, name="lab_screen")
+    light("AREA", C + V(0, 0, 3.8), energy=260, color=(0.92, 0.97, 1.0), reach=16, name="lab_light")
+    return {"center": C, "desk": C + V(0, 2.5, 0)}
+
+
+# ------------------------------------------------------------------ Auto SFX & Scene Safety Linter
+
+def sfx(kind, t, t_end=None, vol=0.55):
+    """Queue a free procedural/CC0 sound effect at time `t` (seconds) into story/sfx.json for kit/finish.py.
+    Kinds: siren, tire_screech, crash, explosion, jet_flyby, helicopter, whoosh, pop, alarm, horn, splash, ding."""
+    _SFX_CUES.append({"kind": str(kind), "t": float(t), "t_end": float(t_end) if t_end is not None else None, "vol": float(vol)})
+
+
+def lint_scene():
+    """Verify every Cam shot for wall clipping, caption-band overlap, and off-screen subjects."""
+    shots = shot_list()
+    if not shots:
+        print("LINT WARN: no Cam/shot defined in scene"); return []
+    walls = []
+    for ob in bpy.data.objects:
+        if ob.type == "MESH" and not ob.hide_render:
+            nm = ob.name.lower()
+            if any(k in nm for k in ("building", "skyscraper", "wall", "house", "hangar", "atc_")):
+                bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+                mn = Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb)))
+                mx = Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb)))
+                walls.append((ob.name, mn, mx))
+    issues = []
+    for i, sh in enumerate(shots):
+        if not isinstance(sh, Cam): continue
+        for lbl, t in (("start", sh.t0 + 0.02), ("mid", (sh.t0 + sh.t1) * 0.5), ("end", sh.t1 - 0.02)):
+            pos, _, _, _ = sh.view(t)
+            for wn, mn, mx in walls:
+                if mn.x <= pos.x <= mx.x and mn.y <= pos.y <= mx.y and mn.z <= pos.z <= mx.z:
+                    issues.append(f"shot {i} ({sh.name or i}) {lbl} @ {t:.2f}s: camera inside '{wn}'")
+            if sh.subject is not None and hasattr(sh.subject, "_pos"):
+                sp = sh.subject._pos(t)[0] + Vector((0, 0, getattr(sh.subject, "head_z", 1.0) * getattr(sh.subject, "k", 1.0)))
+                sx, sy, dist = sh.screen(sp, t)
+                if dist > 0 and (sx < 0.04 or sx > 0.96 or sy < 0.04 or sy > 0.94):
+                    issues.append(f"shot {i} ({sh.name or i}) {lbl} @ {t:.2f}s: subject off-screen ({sx:.2f}, {sy:.2f})")
+                elif isinstance(sh.subject, Char) and dist > 0 and sy > 0.65:
+                    issues.append(f"shot {i} ({sh.name or i}) {lbl} @ {t:.2f}s: head in caption band (sy={sy:.2f})")
+    if issues:
+        print("LINT WARNINGS (" + str(len(issues)) + "):")
+        for msg in issues[:12]:
+            print("  -", msg)
+    else:
+        print(f"LINT OK: {len(shots)} shots verified (no wall clipping or off-screen subjects)")
+    return issues
+
+
+globals()["_LINT_FN"] = lint_scene

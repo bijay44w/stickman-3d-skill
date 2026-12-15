@@ -167,18 +167,36 @@ def main():
     music = next(iter(sorted(glob.glob(os.path.join(story, "music.*")))), None)
     mdb = float(opt("--music-db", "-18"))
     dur = n / FPS
+    import sfx as sfx_mod
+    sfx_wav = None if "--no-sfx" in argv else sfx_mod.build_sfx_track(story, dur)
+    extra_audio = []
+    if music: extra_audio.append(("music", music))
+    if sfx_wav: extra_audio.append(("sfx", sfx_wav))
+
     cmd = [FF, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
            "-i", os.path.join(story, "voice.wav")]
     # the Kokoro voice peaks near 0 dBTP at about -20 LUFS, so a one-pass loudnorm stops short of -14 at its peak ceiling:
     # a peak limiter, a measuring pass, then a linear second pass that lands on -14
-    def chain(v, m, tail):
+    def chain(v, idx_start, tail):
         lim = "alimiter=limit=0.3:attack=2:release=50:level=disabled"
-        if music:
-            return (f"[{m}:a]volume={mdb}dB,afade=t=out:st={max(0, dur - 1.5):.2f}:d=1.5,atrim=0:{dur:.3f}[m];"
-                    f"[{v}:a][m]amix=inputs=2:duration=first:normalize=0,{lim},{tail}")
-        return f"[{v}:a]{lim},{tail}"
+        if not extra_audio:
+            return f"[{v}:a]{lim},{tail}"
+        parts, mix_ins = [], [f"[{v}:a]"]
+        for k, (kind_a, _) in enumerate(extra_audio):
+            ai = idx_start + k
+            lbl = f"a{k}"
+            if kind_a == "music":
+                parts.append(f"[{ai}:a]volume={mdb}dB,afade=t=out:st={max(0, dur - 1.5):.2f}:d=1.5,atrim=0:{dur:.3f}[{lbl}]")
+            else:
+                parts.append(f"[{ai}:a]volume=-6dB,atrim=0:{dur:.3f}[{lbl}]")
+            mix_ins.append(f"[{lbl}]")
+        n_in = len(mix_ins)
+        return ";".join(parts) + f";{''.join(mix_ins)}amix=inputs={n_in}:duration=first:normalize=0,{lim},{tail}"
+
     ln = "loudnorm=I=-14:TP=-1.5:LRA=11"
-    mcmd = [FF, "-hide_banner", "-nostats", "-i", os.path.join(story, "voice.wav")] + (["-stream_loop", "-1", "-i", music] if music else [])
+    mcmd = [FF, "-hide_banner", "-nostats", "-i", os.path.join(story, "voice.wav")]
+    for kind_a, path_a in extra_audio:
+        mcmd += (["-stream_loop", "-1", "-i", path_a] if kind_a == "music" else ["-i", path_a])
     mcmd += ["-filter_complex", chain(0, 1, ln + ":print_format=json"), "-t", f"{dur:.3f}", "-f", "null", "-"]
     err = subprocess.run(mcmd, capture_output=True, text=True).stderr
     try:
@@ -187,8 +205,8 @@ def main():
                f":measured_thresh={js['input_thresh']}:offset={js['target_offset']}:linear=true")
     except Exception as e:
         print("loudness measuring pass failed, one-pass loudnorm:", e)
-    if music:
-        cmd += ["-stream_loop", "-1", "-i", music]
+    for kind_a, path_a in extra_audio:
+        cmd += (["-stream_loop", "-1", "-i", path_a] if kind_a == "music" else ["-i", path_a])
     af = chain(1, 2, ln + ",aresample=48000[a]")
     cmd += ["-filter_complex", af, "-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-t", f"{dur:.3f}", "-movflags", "+faststart", out]

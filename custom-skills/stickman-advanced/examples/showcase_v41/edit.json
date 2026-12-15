@@ -1,0 +1,36 @@
+{
+ "fps": 30,
+ "frames": 269,
+ "edits": [
+  {
+   "edit": 136,
+   "frm": 0,
+   "to": 1,
+   "frames": 0,
+   "kind": "cut",
+   "t": 4.5
+  }
+ ],
+ "handles": [],
+ "pass_": "main",
+ "shots": [
+  {
+   "i": 0,
+   "t0": 0.0,
+   "t1": 4.5,
+   "start": 1,
+   "look": "sunny",
+   "kind": "Cam",
+   "name": "supercar_heli"
+  },
+  {
+   "i": 1,
+   "t0": 4.5,
+   "t1": 8.953,
+   "start": 136,
+   "look": "golden_hour",
+   "kind": "Cam",
+   "name": "airport_pilot"
+  }
+ ]
+}

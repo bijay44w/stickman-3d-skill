@@ -1,0 +1,10 @@
+{
+  "title": "v4.1 Showcase",
+  "voice": "am_liam+am_puck",
+  "speed": 1.2,
+  "pause": 0.08,
+  "lines": [
+    {"text": "A bright red supercar speeds past the downtown skyscrapers while a helicopter hovers overhead."},
+    {"text": "Meanwhile at the airport runway, a pilot sprints to his plane with a briefcase in hand."}
+  ]
+}

@@ -1,0 +1,176 @@
+{
+ "voice_end": 8.603,
+ "video_end": 8.953,
+ "engine": "kokoro",
+ "voice": "am_liam+am_puck",
+ "speed_factor": 1.07,
+ "words_per_minute": 209,
+ "lines": [
+  {
+   "i": 0,
+   "text": "A bright red supercar speeds past the downtown skyscrapers while a helicopter hovers overhead.",
+   "start": 0.0,
+   "end": 4.724,
+   "words": [
+    {
+     "w": "A",
+     "s": 0.0,
+     "e": 0.06
+    },
+    {
+     "w": "bright",
+     "s": 0.06,
+     "e": 0.26
+    },
+    {
+     "w": "red",
+     "s": 0.26,
+     "e": 0.5
+    },
+    {
+     "w": "supercar",
+     "s": 0.5,
+     "e": 1.0
+    },
+    {
+     "w": "speeds",
+     "s": 1.0,
+     "e": 1.36
+    },
+    {
+     "w": "past",
+     "s": 1.36,
+     "e": 1.62
+    },
+    {
+     "w": "the",
+     "s": 1.62,
+     "e": 1.84
+    },
+    {
+     "w": "downtown",
+     "s": 1.84,
+     "e": 2.1
+    },
+    {
+     "w": "skyscrapers",
+     "s": 2.1,
+     "e": 3.02
+    },
+    {
+     "w": "while",
+     "s": 3.02,
+     "e": 3.3
+    },
+    {
+     "w": "a",
+     "s": 3.3,
+     "e": 3.38
+    },
+    {
+     "w": "helicopter",
+     "s": 3.38,
+     "e": 3.7
+    },
+    {
+     "w": "hovers",
+     "s": 3.7,
+     "e": 4.18
+    },
+    {
+     "w": "overhead",
+     "s": 4.18,
+     "e": 4.52
+    }
+   ]
+  },
+  {
+   "i": 1,
+   "text": "Meanwhile at the airport runway, a pilot sprints to his plane with a briefcase in hand.",
+   "start": 4.804,
+   "end": 8.603,
+   "words": [
+    {
+     "w": "Meanwhile",
+     "s": 4.804,
+     "e": 4.944
+    },
+    {
+     "w": "at",
+     "s": 4.944,
+     "e": 5.244
+    },
+    {
+     "w": "the",
+     "s": 5.244,
+     "e": 5.344
+    },
+    {
+     "w": "airport",
+     "s": 5.344,
+     "e": 5.524
+    },
+    {
+     "w": "runway",
+     "s": 5.524,
+     "e": 5.964
+    },
+    {
+     "w": "a",
+     "s": 6.264,
+     "e": 6.324
+    },
+    {
+     "w": "pilot",
+     "s": 6.324,
+     "e": 6.524
+    },
+    {
+     "w": "sprints",
+     "s": 6.524,
+     "e": 7.004
+    },
+    {
+     "w": "to",
+     "s": 7.004,
+     "e": 7.064
+    },
+    {
+     "w": "his",
+     "s": 7.064,
+     "e": 7.164
+    },
+    {
+     "w": "plane",
+     "s": 7.164,
+     "e": 7.364
+    },
+    {
+     "w": "with",
+     "s": 7.364,
+     "e": 7.584
+    },
+    {
+     "w": "a",
+     "s": 7.584,
+     "e": 7.644
+    },
+    {
+     "w": "briefcase",
+     "s": 7.644,
+     "e": 8.024
+    },
+    {
+     "w": "in",
+     "s": 8.024,
+     "e": 8.204
+    },
+    {
+     "w": "hand",
+     "s": 8.204,
+     "e": 8.424
+    }
+   ]
+  }
+ ]
+}

@@ -138,43 +138,56 @@ def W(line_i, word, n=1):
 - **Acting (tie to key spoken words!)**: `p.expr(t, "shocked")`, `p.say(t0, t1)` (auto lip-syncs to `timing.json`), `p.gesture(t0, t1, "point")`, `p.tilt(t0, t1, deg)`, `p.turn(t, face)`, `p.gag(t0, t1, "sweat")`.
 - **Expressions**: `neutral`, `happy`, `grin`, `smug`, `angry`, `shocked`, `worried`, `sad`, `laugh`, `sleep`, `determined`, `whistle`, `dizzy`.
 - **Gestures**: `point`, `raise`, `wave`, `shrug`, `hips`, `hold`, `scratch`, `fist`, `facepalm`, `reach`, `salute`, `cover`.
-- **3D Props & Vehicles**:
-  - `p.hold_3d("furniture-kit/books", side="r", scale=0.6)` attaches any 3D model or mesh to the stickman's 3D hand.
-  - `p.ride(car, t0, t1, seat=(0, 0, 0.45), visible=True)` seats the 3D stickman on/in a moving `Vehicle`.
+- **3D Props, Articulated Limbs & Vehicles**:
+  - **2-Joint Bending Elbows & Knees**: `Stickman3D` automatically bends knees when walking/running/sitting and bends elbows for gestures (`point`, `hips`, `facepalm`, `salute`, `hold`).
+  - `p.hold_3d("briefcase" | "phone" | "money_bag" | "wrench" | "megaphone" | "flashlight" | "sword" | "coffee" | "ticket" | "steering_wheel" | <kit_model>, side="r")` attaches a 3D prop directly to the stickman's hand.
+  - `p.ride(car_or_plane, t0, t1, seat=(0, 0, 0.45), visible=True)` seats the 3D stickman inside a transparent-glass pro vehicle or aircraft.
 
-### 4.2 3D Cars & Vehicles (`vehicle()`)
+### 4.2 3D Cars, Airplanes, Helicopters, Boats & Physics (`vehicle()`, `aircraft()`, `boat()`, `crash_sim()`)
 
 ```python
-taxi = vehicle("taxi", at=A + V(-20, 2.0, 0.04), yaw=0, length=4.3, headlights=True)
-taxi.drive_path(0.0, 8.5, [A + V(-5, 2.0, 0.04), A + V(10, -1.8, 0.04), A + V(30, -2.0, 0.04)])
+# High-detail pro vehicles with transparent 3D glass windshields (stickman driver visible inside!) + chrome rims
+hero = vehicle("supercar", at=A + V(-20, 2.0, 0.04), color="#e84118", headlights=True)
+hero.drive_path(0.0, 8.5, [A + V(-5, 2.0, 0.04), A + V(10, -1.8, 0.04), A + V(30, -2.0, 0.04)])
+tire_smoke(hero, 4.0, 6.2)
 
-cop = vehicle("police", at=A + V(-32, 2.0, 0.04), yaw=0, length=4.4, headlights=True, siren=True)
+# Pro police cruiser & taxi, or 50+ Kenney car-kit models
+cop = vehicle("police_pro", at=A + V(-32, 2.0, 0.04), headlights=True, siren=True)
 cop.drive(0.0, 6.0, A + V(5, 2.0, 0.04)).spin_out(6.0, 8.2, A + V(16, 4.5, 0.04), spins=1.25).jolt(6.0, deg=8)
+
+# Airplanes & Helicopters (spinning propellers/rotors + banking turns)
+plane = aircraft("airliner", at=A + V(-40, 0, 14), length=12.0).fly_path(0.0, 8.0, [A + V(0, 0, 10), A + V(45, 8, 18)])
+heli = aircraft("helicopter", at=A + V(0, 12, 16)).fly_path(0.0, 8.0, [A + V(15, 4, 14)])
+
+# Boats & Ships (wave bobbing + sailing)
+ship = boat("speedboat", at=A + V(-20, 25, -0.8)).sail_path(0.0, 8.0, [A + V(20, 28, -0.8)])
 ```
 
-- Built-in `car-kit` models: `sedan`, `sedan-sports`, `hatchback-sports`, `suv`, `suv-luxury`, `taxi`, `police`, `ambulance`, `firetruck`, `delivery`, `delivery-flat`, `truck`, `truck-flat`, `van`, `garbage-truck`, `race`, `race-future`, `tractor`, `tractor-police`, `tractor-shovel`, `kart-oobi`, plus crash parts (`debris-tire`, `debris-bumper`, `debris-door`, `cone`).
-- Color override: pass `color="#e74c3c"` to repaint any vehicle body in glossy 3D automotive clearcoat.
-- Camera integration: pass a `Vehicle` directly to `Cam(t0, t1, taxi, ...)` and `.follow(taxi, lag=0.15)`!
+- **High-detail Pro Vehicles** (transparent glass windshields + interior dash + chrome rims): `supercar`, `muscle`, `bus`, `pickup`, `taxi_pro`, `police_pro`, `sedan_pro`.
+- **Kenney `car-kit` models**: `sedan`, `sedan-sports`, `hatchback-sports`, `suv`, `suv-luxury`, `taxi`, `police`, `ambulance`, `firetruck`, `delivery`, `truck`, `van`, `garbage-truck`, `race`, `race-future`, `tractor`.
+- **Ballistic 3D Crashes**: `crash_sim([crate1, crate2, cone1], t_start=6.0, impulse=(8, 2, 5))` scatters props with gravity and spin on impact.
+- Camera integration: pass any `Vehicle`, `Aircraft`, or `Boat` directly to `Cam(t0, t1, target, ...)` and `.follow(target, lag=0.15)`.
 
-### 4.3 Detailed 3D Worlds (Any Setting, 1,000 m Apart)
+### 4.3 One-Line 3D Location Presets & Custom Worlds (1,000 m Apart)
 
-Place each story location 1,000 m apart (`A = V(0,0,0)`, `B = V(1000,0,0)`, `C = V(0,1000,0)`) so skylines and mountains never bleed across sets:
+Place each story location 1,000 m apart (`A = V(0,0,0)`, `B = V(1000,0,0)`, `C = V(0,1000,0)`) so skylines and mountains never bleed across sets.
 
-- **Modern Cities & Highways**:
-  - `asphalt_road(a, b, w=11.0, lanes=4, sidewalk=3.0, streetlights=True)`
-  - `crosswalk(at, rot=0, w=10.2)`
-  - `city_block(start, n=8, facing=-90, kind="commercial" | "skyscraper" | "suburban" | "industrial", height_range=(12, 28))`
-  - `kit_model("city-kit-roads/traffic-light", at, height=4.4)`, `kit_model("city-kit-roads/dumpster", at, height=1.3)`, `kit_model("city-kit-roads/construction-barrier", at, height=1.0)`
-- **Historic Towns, Castles & Interiors**:
-  - `house()`, `house_row()` (set `OPTS["house_extras"] = True` for gables, shutters, awnings), `hill_town()`
-  - `kit_model("castle-kit/tower-hexagon-base", ...)`, `kit_model("castle-kit/siege-catapult", ...)`
-  - `masonry()`, `plaster()`, `tile_floor()`, `beam_ceiling()`, `arch_window()`, `fireplace()`, `chandelier()`, `bookcase()`, `strongbox()`, `ornate_throne()`
-- **Railways, Canyons, Nature & Space**:
-  - `rails(a, b, pbr=True, near=...)`, `canyon_wall(a, b, style="strata" | "painted")`, `pebbles()`, `tunnel_portal()`
-  - `kit_model("train-kit/...", ...)`, `kit_model("nature-kit/...", ...)`, `kit_model("racing-kit/...", ...)`, `kit_model("space-kit/...", ...)`
-  - `terrain()`, `water()`, `mountains()`, `clouds()`, `skyline()`, `tree()`, `bush()`, `scatter()`, `litter()`, `smoke()`, `fog()`
-- **Custom External 3D Models**:
-  - `load_glb("path/to/model.glb", at, rot=0, height=1.8)` imports and caches any external `.glb`/`.gltf` (e.g. from `anyCreature`, Quaternius, or Sketchfab CC0).
+**Instant One-Line 3D Sets** (each returns a dict of key coordinates/props):
+- `set_downtown(A)` — 4-lane avenue, crosswalks, traffic lights, skyscrapers, trees, benches
+- `set_airport(B)` — runway with threshold markings & glowing edge lights, control tower, hangar
+- `set_highway_bridge(C)` — 4-lane bridge over water with concrete piers, guardrails & canyon walls
+- `set_harbor(D)` — stone quay, shipping containers, industrial warehouses, water
+- `set_bank_vault(E)` — marble lobby, columns, chandelier, strongbox, desk
+- `set_prison(F)` — stone cellblock, iron bars, bunk bed, overhead bulb
+- `set_courtroom(G)` — oak-panelled courtroom, judge bench, spectator benches, chandelier
+- `set_lab(H)` — modern white lab, glowing monitor screens, worktables
+
+**Extra Modular Kits** (13 Kenney packs, ~1,300+ models): `city-kit-roads`, `city-kit-commercial`, `city-kit-suburban`, `city-kit-industrial`, `car-kit`, `racing-kit`, `train-kit`, `castle-kit`, `pirate-kit`, `modular-buildings`, `nature-kit`, `furniture-kit`, `space-kit`, plus `load_glb("model.glb", at, height=1.8)` for external models.
+
+### 4.4 Sound Effects (`sfx()`) & Camera Safety Linter (`lint_scene()`)
+
+- **Auto SFX**: Call `sfx(kind, t, t_end=None, vol=0.55)` in `scene.py` to queue procedural 48 kHz SFX into `story/sfx.json`, automatically mixed under the narrator by `kit/finish.py`. Kinds: `siren`, `tire_screech`, `crash`, `explosion`, `jet_flyby`, `helicopter`, `whoosh`, `pop`, `alarm`, `horn`, `splash`, `ding`.
+- **Automatic Safety Linter**: `finalize()` runs `lint_scene()`, warning if any `Cam` clips inside a building/wall, if a subject goes off-screen, or if a head drops into the bottom 30% caption band.
 
 ### 4.4 Moving Film Camera (`Cam`) & Lighting (`look=`)
 
